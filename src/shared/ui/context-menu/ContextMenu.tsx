@@ -78,7 +78,7 @@ export const ContextMenu = (props: ContextMenuProps) => {
               type="button"
               disabled={item.disabled}
               class={cn(
-                "flex h-8 w-full items-center justify-start rounded-[4px] px-2.5 text-left text-sm outline-none transition-colors focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-40",
+                "flex h-7 w-full items-center justify-start rounded-[4px] px-2 text-left text-[13px] outline-none transition-colors focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-40",
                 item.danger
                   ? "text-destructive hover:bg-destructive/10"
                   : "text-foreground hover:bg-accent",

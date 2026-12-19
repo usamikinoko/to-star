@@ -94,7 +94,7 @@ export const AgentTrace = (props: AgentTraceProps) => {
     <section class="overflow-hidden rounded-[4px] border border-border bg-muted/30">
       <button
         type="button"
-        class="flex h-9 w-full items-center gap-2 px-3 text-left text-sm outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
+        class="flex h-9 w-full items-center gap-2 px-3 text-left text-xs outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
         aria-expanded={open()}
         onClick={() => setOpen((value) => !value)}
       >
@@ -104,7 +104,7 @@ export const AgentTrace = (props: AgentTraceProps) => {
         <span class="shrink-0 font-medium text-foreground/85">
           {props.running ? "执行中" : "执行过程"}
         </span>
-        <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{summary()}</span>
+        <span class="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">{summary()}</span>
         <Show when={props.running}>
           <span class="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary" />
         </Show>
@@ -146,18 +146,18 @@ export const AgentTrace = (props: AgentTraceProps) => {
                         </Show>
                       </Show>
                     </span>
-                    <span class="min-w-0 flex-1 truncate text-sm text-foreground">
+                    <span class="min-w-0 flex-1 truncate text-xs text-foreground">
                       {step.title || (isTool() ? "工具调用" : "思考")}
                     </span>
                     <Show when={isTool() && step.tool?.name}>
-                      <span class="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+                      <span class="hidden shrink-0 text-[10px] text-muted-foreground sm:inline">
                         {step.tool?.name}
                       </span>
                     </Show>
                     <Show when={statusText(step)}>
                       <span
                         class={cn(
-                          "w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground",
+                          "w-12 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground",
                           step.status === "error" && "text-destructive",
                         )}
                       >
@@ -170,8 +170,8 @@ export const AgentTrace = (props: AgentTraceProps) => {
                     <div class="ml-7 mr-1 mb-1.5 flex flex-col gap-3 rounded-[4px] border border-border bg-card px-3 py-2.5">
                       <Show when={args()}>
                         <div class="flex flex-col gap-1.5">
-                          <span class="text-xs font-medium text-muted-foreground">参数</span>
-                          <pre class="overflow-x-auto whitespace-pre-wrap break-all rounded-[4px] bg-muted/60 px-3 py-2 font-mono text-xs leading-5 text-foreground/80">
+                          <span class="text-[10px] font-medium text-muted-foreground">参数</span>
+                          <pre class="overflow-x-auto whitespace-pre-wrap break-all rounded-[4px] bg-muted/60 px-3 py-2 font-mono text-[10px] leading-4 text-foreground/80">
                             {args()}
                           </pre>
                         </div>
@@ -180,14 +180,14 @@ export const AgentTrace = (props: AgentTraceProps) => {
                         when={detail()}
                         fallback={
                           <Show when={step.status === "running"}>
-                            <p class="text-sm leading-6 text-muted-foreground">
+                            <p class="text-xs leading-5 text-muted-foreground">
                               {isTool() ? "正在执行工具…" : "正在思考…"}
                             </p>
                           </Show>
                         }
                       >
                         <div class="flex flex-col gap-1.5">
-                          <span class="text-xs font-medium text-muted-foreground">
+                          <span class="text-[10px] font-medium text-muted-foreground">
                             {isTool() ? "输出" : "思考内容"}
                           </span>
                           <Show
@@ -195,7 +195,7 @@ export const AgentTrace = (props: AgentTraceProps) => {
                             fallback={
                               <p
                                 class={cn(
-                                  "whitespace-pre-wrap break-words text-sm leading-6",
+                                  "whitespace-pre-wrap break-words text-xs leading-5",
                                   step.status === "error"
                                     ? "text-destructive"
                                     : "text-foreground/80",
@@ -207,7 +207,7 @@ export const AgentTrace = (props: AgentTraceProps) => {
                           >
                             <pre
                               class={cn(
-                                "overflow-x-auto whitespace-pre-wrap break-words rounded-[4px] bg-muted/60 px-3 py-2 font-mono text-xs leading-5",
+                                "overflow-x-auto whitespace-pre-wrap break-words rounded-[4px] bg-muted/60 px-3 py-2 font-mono text-[10px] leading-4",
                                 step.status === "error"
                                   ? "text-destructive"
                                   : "text-foreground/80",

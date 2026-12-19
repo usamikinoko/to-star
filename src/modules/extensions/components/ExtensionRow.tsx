@@ -32,7 +32,12 @@ export const ExtensionRow = (props: ExtensionRowProps) => {
           }
         }}
       >
-        <span class="min-w-0 truncate text-sm font-medium text-foreground">{props.item.name}</span>
+        <span class="flex min-w-0 items-baseline gap-2">
+          <span class="min-w-0 truncate text-sm font-medium text-foreground">
+            {props.item.name}
+          </span>
+          <span class="min-w-0 truncate text-sm text-muted-foreground">{props.item.id}</span>
+        </span>
       </button>
       <Show when={props.onEdit}>
         <Button

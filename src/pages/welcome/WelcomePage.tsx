@@ -7,12 +7,14 @@ import {
   PromptComposer,
   type PromptSubmitPayload,
 } from "@/modules/prompt/components/PromptComposer";
+import { useTabViewport } from "@/modules/tabs/hooks/useTabViewport";
 import { WelcomeConfigArea } from "@/modules/welcome/components/WelcomeConfigArea";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { getErrorMessage } from "@/shared/lib/backend";
 
 export const WelcomePage = () => {
   const navigate = useNavigate();
+  const viewport = useTabViewport();
 
   const handleSubmit = async (payload: PromptSubmitPayload) => {
     try {
@@ -36,7 +38,11 @@ export const WelcomePage = () => {
   };
 
   return (
-    <div class="flex h-full w-full items-center justify-center overflow-y-auto p-6">
+    <div
+      ref={viewport.ref}
+      onScroll={viewport.onScroll}
+      class="flex h-full w-full items-center justify-center overflow-y-auto p-6"
+    >
       <div class="flex w-full max-w-[980px] flex-col gap-4">
         <PromptComposer onSubmit={handleSubmit} />
         <WelcomeConfigArea />

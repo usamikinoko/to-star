@@ -12,6 +12,7 @@ type FloatingCardProps = ParentProps<{
   width?: number;
   placement?: "auto" | "bottom";
   matchAnchorWidth?: boolean;
+  maxHeight?: number;
   onClose: () => void;
   class?: string;
 }>;
@@ -34,13 +35,15 @@ export const FloatingCard = (props: FloatingCardProps) => {
     const spaceAbove = rect.top - 12;
     const below =
       props.placement === "bottom" || spaceBelow >= 180 || spaceBelow >= spaceAbove;
+    const available = Math.max(120, below ? spaceBelow : spaceAbove);
+    const maxHeight = Math.min(props.maxHeight ?? available, available);
 
     return {
       left: `${left}px`,
       top: below ? `${rect.bottom + 6}px` : "auto",
       bottom: below ? "auto" : `${window.innerHeight - rect.top + 6}px`,
       width: `${width()}px`,
-      "max-height": `${Math.max(120, below ? spaceBelow : spaceAbove)}px`,
+      "max-height": `${maxHeight}px`,
     };
   });
 

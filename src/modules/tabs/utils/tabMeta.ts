@@ -19,6 +19,10 @@ export const tabMetaOf = (path: string): TabMeta => {
     return { title: "设置", icon: "settings" };
   }
 
+  if (clean === APP_ROUTES.workspace) {
+    return { title: "工作区", icon: "workspace" };
+  }
+
   if (clean === APP_ROUTES.notFound) {
     return { title: "未找到页面", icon: "notfound" };
   }

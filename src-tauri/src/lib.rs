@@ -33,6 +33,7 @@ pub fn run() {
             commands::agent::delete_session,
             commands::agent::reveal_session,
             commands::agent::rename_session,
+            commands::agent::undo_session_turn,
             commands::agent::stop_generation,
             commands::agent::send_message,
             commands::extensions::list_extensions,

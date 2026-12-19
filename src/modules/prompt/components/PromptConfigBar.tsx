@@ -33,7 +33,7 @@ export const PromptConfigBar = (props: PromptConfigBarProps) => (
         variant="outline"
         size="icon"
         aria-label="停止生成"
-        class="h-7 w-7 shrink-0 rounded-[4px] py-0"
+        class="h-7 w-7 shrink-0 rounded-[4px] border-border py-0 text-muted-foreground transition-colors hover:border-destructive hover:bg-destructive hover:text-destructive-foreground focus-visible:ring-destructive/40"
         onClick={() => props.onStop?.()}
       >
         <StopIcon class="h-3 w-3 fill-current" />

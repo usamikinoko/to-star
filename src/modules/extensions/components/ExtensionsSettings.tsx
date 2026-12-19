@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, on, Show, Switch } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { cn } from "@/shared/lib/utils";
 import { logError } from "@/modules/logging/services/logger";
@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui/button";
 import { askConfirm } from "@/shared/ui/confirm";
 import { PlusIcon } from "@/shared/ui/icons/ActionIcons";
 import type { FloatingAnchor } from "@/shared/ui/floating-card";
+import { tabStore } from "@/modules/tabs/state/tabStore";
 import { EXTENSION_KIND_ORDER, EXTENSION_META } from "../config/extensionKinds";
 import { extensionStore } from "../state/extensionStore";
 import type { ExtensionItem, ExtensionKind } from "../types/extension.types";
@@ -14,14 +15,32 @@ import { ExtensionDetailCard } from "./ExtensionDetailCard";
 import { ExtensionEditorDialog } from "./ExtensionEditorDialog";
 import { ExtensionRow } from "./ExtensionRow";
 
+const validKind = (value: string): ExtensionKind =>
+  EXTENSION_KIND_ORDER.includes(value as ExtensionKind)
+    ? (value as ExtensionKind)
+    : "skill";
+
 export const ExtensionsSettings = () => {
-  const [kind, setKind] = createSignal<ExtensionKind>("skill");
+  const [kind, setKind] = createSignal<ExtensionKind>(
+    validKind(tabStore.extensionKindOf()),
+  );
   const [loading, setLoading] = createSignal(true);
   const [editing, setEditing] = createSignal<ExtensionItem | null | undefined>(undefined);
   const [detail, setDetail] = createSignal<{
     item: ExtensionItem;
     anchor: FloatingAnchor;
   } | null>(null);
+
+  createEffect(
+    on(
+      () => tabStore.activeTabId(),
+      () => {
+        setDetail(null);
+        setEditing(undefined);
+        setKind(validKind(tabStore.extensionKindOf()));
+      },
+    ),
+  );
 
   createEffect(() => {
     const current = kind();
@@ -44,6 +63,7 @@ export const ExtensionsSettings = () => {
     setDetail(null);
     setEditing(undefined);
     setKind(next);
+    tabStore.setExtensionKind(next);
   };
 
   const currentItems = () => extensionStore.listOf(kind());

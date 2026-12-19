@@ -25,6 +25,26 @@ export const formatClock = (at: number) => {
   return `${date.getMonth() + 1}-${date.getDate()} ${time}`;
 };
 
+const dayStart = (date: Date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+export const formatPromptTime = (at: number, now = Date.now()) => {
+  const date = new Date(at);
+  const current = new Date(now);
+  const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  const days = Math.round((dayStart(current) - dayStart(date)) / 86_400_000);
+
+  if (days === 0) {
+    return `今天, ${time}`;
+  }
+
+  if (days === 1) {
+    return `昨天, ${time}`;
+  }
+
+  return `${date.getMonth() + 1}月${date.getDate()}日, ${time}`;
+};
+
 export const formatRelativeTime = (at: number, now = Date.now()) => {
   const diff = Math.max(now - at, 0);
   const minutes = Math.floor(diff / 60_000);

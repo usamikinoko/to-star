@@ -14,6 +14,7 @@ import {
   readBrowserSession,
   renameBrowserSession,
   saveBrowserSession,
+  undoBrowserSessionTurn,
 } from "./browserSessions";
 import { streamBrowserChat, type BrowserChatMessage } from "./browserStream";
 
@@ -117,13 +118,14 @@ const sendBrowserMessage = async (
     return { message: null, error: "未找到可用的模型配置" };
   }
 
-  session.messages.push({ role: "user", text });
+  const sentAt = Date.now();
+  session.messages.push({ role: "user", text, startedAt: sentAt });
 
   if (!session.title) {
     session.title = titleOf(text);
   }
 
-  session.updatedAt = Date.now();
+  session.updatedAt = sentAt;
   saveBrowserSession(session);
 
   const controller = new AbortController();
@@ -209,6 +211,9 @@ export const deleteBrowserAgentSession = (id: string) => {
 
 export const renameBrowserAgentSession = (id: string, title: string) =>
   renameBrowserSession(id, title);
+
+export const undoBrowserAgentSessionTurn = (id: string, index: number) =>
+  undoBrowserSessionTurn(id, index);
 
 export const stopBrowserAgentSession = (id: string) => {
   controllers.get(id)?.abort();

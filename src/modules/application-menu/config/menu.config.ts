@@ -9,6 +9,9 @@ export const APPLICATION_MENU_SECTIONS: ApplicationMenuSection[] = [
   {
     id: "setting",
     label: "设置",
-    items: [{ id: "preferences", label: "首选项", href: APP_ROUTES.setting }],
+    items: [
+      { id: "workspace", label: "工作区", href: APP_ROUTES.workspace },
+      { id: "preferences", label: "首选项", href: APP_ROUTES.setting },
+    ],
   },
 ];

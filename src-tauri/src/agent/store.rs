@@ -151,6 +151,39 @@ pub fn rename_session(
     Ok(summary_of(&session))
 }
 
+pub fn undo_session_turn(app: &AppHandle, id: &str, index: usize) -> Result<AgentSession, String> {
+    let directory = session_dir(app, id)?;
+    let path = session_file(&directory);
+
+    if !path.is_file() {
+        return Err(format!("未找到会话：{id}"));
+    }
+
+    let mut session = read_session_file(&path)?;
+    let Some(message) = session.messages.get(index) else {
+        return Err("消息不存在".to_string());
+    };
+
+    if message.role != "user" {
+        return Err("只能撤销用户消息所在轮次".to_string());
+    }
+
+    let end = session.messages[index + 1..]
+        .iter()
+        .position(|item| item.role == "user")
+        .map(|offset| index + 1 + offset)
+        .unwrap_or(session.messages.len());
+    session.messages.drain(index..end);
+
+    if session.messages.is_empty() {
+        session.title.clear();
+    }
+
+    session.updated_at = now_ms();
+    write_session_file(&path, &session)?;
+    Ok(session)
+}
+
 pub fn delete_session(app: &AppHandle, id: &str) -> Result<(), String> {
     let directory = session_dir(app, id)?;
 

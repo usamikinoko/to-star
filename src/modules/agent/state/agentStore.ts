@@ -143,7 +143,7 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
           ...previous,
           title: previous.title || title,
           updatedAt: startedAt,
-          messages: [...previous.messages, { role: "user", text: body }],
+          messages: [...previous.messages, { role: "user", text: body, startedAt }],
         }
       : previous,
   );
@@ -290,6 +290,14 @@ const renameSession = async (id: string, title: string) => {
   return saved;
 };
 
+const undoTurn = async (id: string, index: number) => {
+  const updated = await agentApi.undoSessionTurn(id, index);
+  setSession((previous) => (previous && previous.id === id ? updated : previous));
+  await refreshSessions();
+  logInfo("agent", `撤销本轮对话：session=${id} index=${index}`);
+  return updated;
+};
+
 export const agentStore = {
   sessions,
   activeId,
@@ -305,5 +313,6 @@ export const agentStore = {
   deleteSession,
   revealSession,
   renameSession,
+  undoTurn,
   isSending: (id: string | null | undefined) => Boolean(id && liveMap()[id]),
 };

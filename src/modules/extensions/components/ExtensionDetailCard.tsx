@@ -13,6 +13,8 @@ export const ExtensionDetailCard = (props: ExtensionDetailCardProps) => (
     anchor={props.anchor}
     placement="bottom"
     matchAnchorWidth
+    maxHeight={480}
+    class="scrollbar-hidden"
     onClose={props.onClose}
   >
     <div class="flex flex-col gap-3 px-3.5 py-3">

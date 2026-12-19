@@ -114,3 +114,15 @@
   "12:56":
     type: style
     description: 统一标题栏控件高度与引用输入细节
+  "13:08":
+    type: style
+    description: 优化思考链字体与全局滚动条样式
+  "13:12":
+    type: feat
+    description: 新增标签页状态记忆与视口恢复
+  "13:16":
+    type: feat
+    description: 新增 Prompt 复制撤销与时间展示
+  "13:20":
+    type: feat
+    description: 补全终止按钮样式与工作区菜单

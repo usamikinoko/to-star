@@ -237,6 +237,11 @@ pub fn rename_session(
 }
 
 #[tauri::command]
+pub fn undo_session_turn(app: AppHandle, id: String, index: usize) -> Result<AgentSession, String> {
+    store::undo_session_turn(&app, &id, index)
+}
+
+#[tauri::command]
 pub fn stop_generation(generation: State<'_, GenerationState>, session_id: String) {
     generation.stop(&session_id);
 }
@@ -270,13 +275,14 @@ pub async fn send_message(
         session.title = title_of(&text);
     }
 
-    session.updated_at = now_ms();
+    let started_at = now_ms();
+    session.updated_at = started_at;
     session.messages.push(AgentMessage {
         role: "user".to_string(),
         text: text.clone(),
         steps: None,
         usage: None,
-        started_at: None,
+        started_at: Some(started_at),
         finished_at: None,
         duration_ms: None,
         thinking_ms: None,

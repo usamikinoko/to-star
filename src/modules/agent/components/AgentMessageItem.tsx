@@ -3,9 +3,12 @@ import type { AgentMessage } from "../types/agent.types";
 import { AgentMarkdown } from "./AgentMarkdown";
 import { AgentTrace } from "./AgentTrace";
 import { AgentTurnUsage } from "./AgentTurnUsage";
+import { AgentUserMessage } from "./AgentUserMessage";
 
 type AgentMessageItemProps = {
   message: AgentMessage;
+  sessionId: string;
+  index: number;
 };
 
 export const AgentMessageItem = (props: AgentMessageItemProps) => (
@@ -26,10 +29,10 @@ export const AgentMessageItem = (props: AgentMessageItemProps) => (
       </article>
     }
   >
-    <div class="flex justify-end">
-      <div class="max-w-[85%] whitespace-pre-wrap break-words rounded-[4px] bg-primary/10 px-3.5 py-2 text-sm leading-6 text-foreground">
-        {props.message.text}
-      </div>
-    </div>
+    <AgentUserMessage
+      message={props.message}
+      sessionId={props.sessionId}
+      index={props.index}
+    />
   </Show>
 );

@@ -113,6 +113,44 @@ export const renameBrowserSession = (id: string, title: string): AgentSessionSum
   return summaryOf(session);
 };
 
+export const undoBrowserSessionTurn = (id: string, index: number): AgentSession => {
+  const sessions = readSessions();
+  const session = sessions.find((item) => item.id === id);
+
+  if (!session) {
+    throw new Error(`未找到会话：${id}`);
+  }
+
+  const message = session.messages[index];
+
+  if (!message) {
+    throw new Error("消息不存在");
+  }
+
+  if (message.role !== "user") {
+    throw new Error("只能撤销用户消息所在轮次");
+  }
+
+  let end = session.messages.length;
+
+  for (let cursor = index + 1; cursor < session.messages.length; cursor += 1) {
+    if (session.messages[cursor].role === "user") {
+      end = cursor;
+      break;
+    }
+  }
+
+  session.messages.splice(index, end - index);
+
+  if (session.messages.length === 0) {
+    session.title = "";
+  }
+
+  session.updatedAt = Date.now();
+  writeSessions(sessions);
+  return session;
+};
+
 export const revealBrowserSession = (_id: string): never => {
   throw new Error("当前环境无法打开会话目录");
 };
