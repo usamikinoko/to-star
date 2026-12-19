@@ -1,5 +1,6 @@
 import { createEffect, createSignal, Match, on, Switch } from "solid-js";
 import { ExtensionsSettings } from "@/modules/extensions/components/ExtensionsSettings";
+import { MultiAgentSettings } from "@/modules/multi-agent/components/MultiAgentSettings";
 import { ProvidersSettings } from "@/modules/providers/components/ProvidersSettings";
 import { useTabViewport } from "@/modules/tabs/hooks/useTabViewport";
 import { tabStore } from "@/modules/tabs/state/tabStore";
@@ -55,6 +56,9 @@ export const SettingsWorkspace = () => {
             <Match when={activeSection() === "providers"}>
               <ProvidersSettings />
             </Match>
+            <Match when={activeSection() === "multi-agent"}>
+              <MultiAgentSettings />
+            </Match>
             <Match when={activeSection() === "extensions"}>
               <ExtensionsSettings />
             </Match>
@@ -62,6 +66,7 @@ export const SettingsWorkspace = () => {
               when={
                 activeSection() !== "shortcuts" &&
                 activeSection() !== "providers" &&
+                activeSection() !== "multi-agent" &&
                 activeSection() !== "extensions"
               }
             >

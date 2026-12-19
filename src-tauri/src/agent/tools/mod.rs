@@ -1,11 +1,13 @@
 pub mod files;
 pub mod paths;
 pub mod shell;
+pub mod web;
 
 use crate::agent::models::ToolCall;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+#[derive(Clone)]
 pub struct ToolDef {
     pub name: &'static str,
     pub label: &'static str,
@@ -30,6 +32,21 @@ pub fn definitions() -> Vec<ToolDef> {
                     "timeout_ms": { "type": "integer", "description": "超时毫秒数，默认 60000，最大 300000" }
                 },
                 "required": ["command"],
+                "additionalProperties": false
+            }),
+        },
+        ToolDef {
+            name: "web_search",
+            label: "网页搜索",
+            description: "使用 Tavily 搜索互联网网页，返回标题、链接和摘要。适合查询最新信息、资料和事实。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string", "description": "搜索关键词或问题" },
+                    "max_results": { "type": "integer", "description": "返回结果数量，1-10，默认 5" },
+                    "search_depth": { "type": "string", "enum": ["basic", "advanced"], "description": "搜索深度，默认 basic" }
+                },
+                "required": ["query"],
                 "additionalProperties": false
             }),
         },
@@ -144,7 +161,38 @@ pub fn definitions() -> Vec<ToolDef> {
     ]
 }
 
+pub fn delegation_definition() -> ToolDef {
+    ToolDef {
+        name: "spawn_subagent",
+        label: "委派子 Agent",
+        description: "将复杂任务中可独立完成的子任务委派给子 Agent 执行。主 Agent 负责规划与最终整合，子 Agent 拥有独立上下文和相同工具，完成后返回结果。简单任务请直接回答，不要滥用。",
+        parameters: json!({
+            "type": "object",
+            "properties": {
+                "name": { "type": "string", "description": "子 Agent 名称或职责，例如 调研员、代码审查员" },
+                "task": { "type": "string", "description": "清晰、独立、可执行的子任务说明，包含目标、范围、已知信息和期望输出" }
+            },
+            "required": ["task"],
+            "additionalProperties": false
+        }),
+    }
+}
+
+pub fn main_definitions(include_delegation: bool) -> Vec<ToolDef> {
+    let mut list = definitions();
+
+    if include_delegation {
+        list.push(delegation_definition());
+    }
+
+    list
+}
+
 pub fn label_of(name: &str) -> String {
+    if name == "spawn_subagent" {
+        return "委派子 Agent".to_string();
+    }
+
     definitions()
         .into_iter()
         .find(|item| item.name == name)
@@ -170,6 +218,13 @@ pub async fn execute(
     if call.name == "run_pwsh" {
         return shell::run_pwsh_with_stop(&root, &args, stop)
             .unwrap_or_else(|error| (false, error));
+    }
+
+    if call.name == "web_search" {
+        return match web::search(&args).await {
+            Ok(output) => (true, output),
+            Err(error) => (false, error),
+        };
     }
 
     let result = match call.name.as_str() {

@@ -98,6 +98,41 @@ pub struct WelcomeSelection {
     pub thinking_level: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MultiAgentConfig {
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
+    #[serde(default = "default_sub_agent_mode")]
+    pub sub_agent_model: String,
+    #[serde(default)]
+    pub sub_agent_provider_id: Option<String>,
+    #[serde(default)]
+    pub sub_agent_model_id: Option<String>,
+    #[serde(default)]
+    pub sub_agent_thinking_level: Option<String>,
+}
+
+fn default_enabled() -> bool {
+    true
+}
+
+fn default_sub_agent_mode() -> String {
+    "follow".to_string()
+}
+
+impl Default for MultiAgentConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            sub_agent_model: default_sub_agent_mode(),
+            sub_agent_provider_id: None,
+            sub_agent_model_id: None,
+            sub_agent_thinking_level: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppData {
     #[serde(default)]
@@ -106,4 +141,6 @@ pub struct AppData {
     pub providers: Vec<ProviderConfig>,
     #[serde(default)]
     pub welcome_selection: WelcomeSelection,
+    #[serde(default)]
+    pub multi_agent: MultiAgentConfig,
 }

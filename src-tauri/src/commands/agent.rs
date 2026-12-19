@@ -1,19 +1,16 @@
-use crate::agent::memory::{ChatMessage, window_messages};
+use crate::agent::memory::window_messages;
 use crate::agent::models::{
-    AgentMessage, AgentSession, AgentSessionSummary, AgentStep, AgentStreamEvent,
-    SendMessageRequest, SendMessageResult,
+    AgentMessage, AgentSession, AgentSessionSummary, SendMessageRequest, SendMessageResult,
 };
-use crate::agent::protocol;
+use crate::agent::orchestrator::{self, SubAgentRuntime};
 use crate::agent::recorder::{Recorder, now_ms};
 use crate::agent::state::GenerationState;
 use crate::agent::store;
-use crate::agent::tools;
-use crate::storage::models::{ModelConfig, ProviderConfig};
+use crate::storage::models::{ModelConfig, MultiAgentConfig, ProviderConfig};
 use crate::storage::repository::{StoreState, with_store_read};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 
 const TITLE_LIMIT: usize = 40;
-const MAX_TOOL_ROUNDS: usize = 12;
 
 fn title_of(text: &str) -> String {
     text.trim()
@@ -48,21 +45,53 @@ fn resolved_config(
     })
 }
 
+fn resolve_sub_runtime(
+    app: &AppHandle,
+    state: &StoreState,
+    config: &MultiAgentConfig,
+    main_thinking: &str,
+    provider: &ProviderConfig,
+    model: &ModelConfig,
+) -> Result<SubAgentRuntime, String> {
+    let fallback = SubAgentRuntime {
+        provider: provider.clone(),
+        model: model.clone(),
+        thinking_level: main_thinking.to_string(),
+    };
+
+    if !config.enabled || config.sub_agent_model != "custom" {
+        return Ok(fallback);
+    }
+
+    let (Some(provider_id), Some(model_id)) = (
+        config.sub_agent_provider_id.as_deref(),
+        config.sub_agent_model_id.as_deref(),
+    ) else {
+        return Ok(fallback);
+    };
+
+    let Some((sub_provider, sub_model)) = resolved_config(app, state, provider_id, model_id)?
+    else {
+        return Ok(fallback);
+    };
+    let thinking = config
+        .sub_agent_thinking_level
+        .clone()
+        .filter(|level| !level.trim().is_empty())
+        .unwrap_or_else(|| main_thinking.to_string());
+
+    Ok(SubAgentRuntime {
+        provider: sub_provider,
+        model: sub_model,
+        thinking_level: thinking,
+    })
+}
+
 fn failure(error: String) -> SendMessageResult {
     SendMessageResult {
         message: None,
         error: Some(error),
     }
-}
-
-fn emit_step(app: &AppHandle, session_id: &str, step: AgentStep) {
-    let payload = AgentStreamEvent {
-        kind: "step".to_string(),
-        session_id: session_id.to_string(),
-        text: String::new(),
-        step: Some(step),
-    };
-    let _ = app.emit("agent-event", payload);
 }
 
 fn record_failure(
@@ -102,97 +131,6 @@ fn persist_assistant(app: &AppHandle, session_id: &str, assistant: &AgentMessage
     session.messages.push(assistant.clone());
     session.updated_at = assistant.finished_at.unwrap_or_else(now_ms);
     let _ = store::save_session(app, &session);
-}
-
-async fn run_turns(
-    app: &AppHandle,
-    session_id: &str,
-    workspace: &str,
-    provider: &ProviderConfig,
-    model: &ModelConfig,
-    thinking_level: &str,
-    mut conversation: Vec<ChatMessage>,
-    stop: &mut tokio::sync::watch::Receiver<bool>,
-    recorder: &mut Recorder,
-) -> (bool, Option<String>) {
-    let mut stopped = false;
-    let mut error: Option<String> = None;
-
-    for round in 0..MAX_TOOL_ROUNDS {
-        recorder.reset_round();
-        let outcome = protocol::stream_chat(
-            app,
-            session_id,
-            provider,
-            model,
-            thinking_level,
-            &conversation,
-            stop.clone(),
-            recorder,
-        )
-        .await;
-
-        if outcome.stopped {
-            stopped = true;
-            break;
-        }
-
-        if let Some(message) = outcome.error.clone() {
-            error = Some(message);
-            break;
-        }
-
-        if outcome.tool_calls.is_empty() {
-            break;
-        }
-
-        if round + 1 >= MAX_TOOL_ROUNDS {
-            error = Some("工具调用轮次超过上限".to_string());
-            break;
-        }
-
-        conversation.push(ChatMessage {
-            role: "assistant".to_string(),
-            content: recorder.tail_round_text(),
-            tool_calls: outcome.tool_calls.clone(),
-            tool_call_id: None,
-        });
-
-        for call in outcome.tool_calls {
-            if *stop.borrow() {
-                stopped = true;
-                break;
-            }
-
-            let args = tools::call_arguments(&call);
-            let label = tools::label_of(&call.name);
-            let step = recorder.tool_started(&call.name, &label, &args);
-            emit_step(app, session_id, step.clone());
-
-            let (ok, output) = tools::execute(&call, workspace, stop).await;
-            if let Some(snapshot) = recorder.tool_finished(&step.id, ok, &output) {
-                emit_step(app, session_id, snapshot);
-            }
-
-            let content = if ok {
-                output
-            } else {
-                format!("工具执行失败：{output}")
-            };
-            conversation.push(ChatMessage::tool_result(&call.id, content));
-
-            if *stop.borrow() {
-                stopped = true;
-                break;
-            }
-        }
-
-        if stopped {
-            break;
-        }
-    }
-
-    (stopped, error)
 }
 
 #[tauri::command]
@@ -264,6 +202,15 @@ pub async fn send_message(
     else {
         return Ok(failure("未找到可用的模型配置".to_string()));
     };
+    let multi_agent = with_store_read(state.inner(), &app, |data| Ok(data.multi_agent.clone()))?;
+    let sub_runtime = resolve_sub_runtime(
+        &app,
+        state.inner(),
+        &multi_agent,
+        &request.thinking_level,
+        &provider,
+        &model,
+    )?;
 
     let mut session = store::get_session(&app, &request.session_id)?;
     let mut stop = match generation.start(&request.session_id) {
@@ -297,13 +244,15 @@ pub async fn send_message(
 
     let messages = window_messages(&session.messages);
     let mut recorder = Recorder::new(&model.id);
-    let (stopped, error) = run_turns(
+    let (stopped, error) = orchestrator::run_turns(
         &app,
         &request.session_id,
         &session.workspace,
         &provider,
         &model,
         &request.thinking_level,
+        &sub_runtime,
+        multi_agent.enabled,
         messages,
         &mut stop,
         &mut recorder,

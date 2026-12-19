@@ -21,6 +21,17 @@ export const StopIcon = (props: IconProps) => (
   </svg>
 );
 
+export const BotIcon = (props: IconProps) => (
+  <svg {...baseProps} {...props}>
+    <rect width="18" height="12" x="3" y="8" rx="2" />
+    <path d="M12 8V4" />
+    <circle cx="12" cy="3" r="1" />
+    <path d="M8 13h.01" />
+    <path d="M16 13h.01" />
+    <path d="M9 17h6" />
+  </svg>
+);
+
 export const BrainIcon = (props: IconProps) => (
   <svg {...baseProps} {...props}>
     <path d="M12 5a3 3 0 0 0-3 3v1a3 3 0 0 0 0 6v1a3 3 0 0 0 6 0v-1a3 3 0 0 0 0-6V8a3 3 0 0 0-3-3Z" />

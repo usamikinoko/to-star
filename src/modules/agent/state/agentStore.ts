@@ -155,8 +155,11 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
       {
         onStep: (step) =>
           patchLive(id, (current) => {
+            const key = step.agent?.id ?? null;
             const closed = current.steps.map((item) =>
-              item.kind === "think" && item.status === "running"
+              item.kind === "think" &&
+              item.status === "running" &&
+              (item.agent?.id ?? null) === key
                 ? { ...item, status: "done" as const, durationMs: Date.now() - item.startedAt }
                 : item,
             );
@@ -168,6 +171,23 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
 
             const steps = [...closed];
             steps[index] = toStep(step);
+            return { ...current, steps };
+          }),
+        onThinkDelta: (step, delta) =>
+          patchLive(id, (current) => {
+            const steps = [...current.steps];
+            const index = steps.findIndex((item) => item.id === step.id);
+
+            if (index >= 0) {
+              steps[index] = {
+                ...steps[index],
+                ...toStep(step),
+                detail: steps[index].detail + delta,
+              };
+              return { ...current, steps };
+            }
+
+            steps.push({ ...toStep(step), detail: delta });
             return { ...current, steps };
           }),
         onThinking: (delta) =>
@@ -188,7 +208,7 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
         onDelta: (delta) =>
           patchLive(id, (current) => {
             const steps = current.steps.map((step) =>
-              step.kind === "think" && step.status === "running"
+              !step.agent && step.kind === "think" && step.status === "running"
                 ? { ...step, status: "done" as const, durationMs: Date.now() - step.startedAt }
                 : step,
             );

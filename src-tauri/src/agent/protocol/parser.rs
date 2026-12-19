@@ -1,4 +1,4 @@
-use crate::agent::models::{AgentStreamEvent, AgentUsage, ToolCall};
+use crate::agent::models::{AgentStep, AgentStreamEvent, AgentUsage, ToolCall};
 use crate::agent::recorder::Recorder;
 use crate::storage::models::ApiProtocol;
 use serde_json::Value;
@@ -21,6 +21,7 @@ pub struct Parser<'a> {
     protocol: ApiProtocol,
     recorder: &'a mut Recorder,
     tool_calls: Vec<ToolAccum>,
+    sub_agent: bool,
 }
 
 fn number(value: Option<&Value>) -> u64 {
@@ -42,35 +43,64 @@ impl<'a> Parser<'a> {
         protocol: ApiProtocol,
         recorder: &'a mut Recorder,
     ) -> Self {
+        let sub_agent = recorder.is_sub_agent();
         Self {
             app,
             session_id,
             protocol,
             recorder,
             tool_calls: Vec::new(),
+            sub_agent,
         }
     }
 
-    fn emit(&self, kind: &str, text: &str) {
+    fn emit_event(&self, kind: &str, text: &str, step: Option<AgentStep>) {
         let payload = AgentStreamEvent {
             kind: kind.to_string(),
             session_id: self.session_id.to_string(),
             text: text.to_string(),
-            step: None,
+            step,
         };
         let _ = self.app.emit("agent-event", payload);
     }
 
+    fn emit(&self, kind: &str, text: &str) {
+        self.emit_event(kind, text, None);
+    }
+
+    pub(super) fn emit_step(&self, kind: &str, step: AgentStep) {
+        self.emit_event(kind, "", Some(step));
+    }
+
     pub(super) fn thinking(&mut self, text: &str) {
-        if !text.is_empty() {
-            self.recorder.thinking(text);
+        if text.is_empty() {
+            return;
+        }
+
+        self.recorder.thinking(text);
+
+        if self.sub_agent {
+            if let Some(mut step) = self.recorder.current_think_step() {
+                step.detail.clear();
+                self.emit_event("think-delta", text, Some(step));
+            }
+        } else {
             self.emit("thinking", text);
         }
     }
 
     pub(super) fn delta(&mut self, text: &str) {
-        if !text.is_empty() {
-            self.recorder.delta(text);
+        if text.is_empty() {
+            return;
+        }
+
+        let closed = self.recorder.delta(text);
+
+        if self.sub_agent {
+            if let Some(step) = closed {
+                self.emit_step("step", step);
+            }
+        } else {
             self.emit("delta", text);
         }
     }

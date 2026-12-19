@@ -5,6 +5,7 @@ export type SettingsSectionId =
   | "appearance"
   | "shortcuts"
   | "providers"
+  | "multi-agent"
   | "extensions"
   | "about";
 

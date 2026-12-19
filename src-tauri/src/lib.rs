@@ -39,6 +39,8 @@ pub fn run() {
             commands::extensions::list_extensions,
             commands::extensions::save_extension,
             commands::extensions::delete_extension,
+            commands::multi_agent::get_multi_agent_config,
+            commands::multi_agent::save_multi_agent_config,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

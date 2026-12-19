@@ -4,6 +4,14 @@ export type AgentToolMeta = {
   args: Record<string, unknown>;
 };
 
+export type AgentStepAgentMeta = {
+  id: string;
+  name: string;
+  role: string;
+  task?: string | null;
+  model?: string | null;
+};
+
 export type AgentStep = {
   id: string;
   kind: "think" | "tool";
@@ -13,6 +21,7 @@ export type AgentStep = {
   startedAt: number;
   durationMs?: number | null;
   tool?: AgentToolMeta | null;
+  agent?: AgentStepAgentMeta | null;
 };
 
 export type AgentUsage = {
@@ -63,10 +72,11 @@ export type AgentStreamHandlers = {
   onThinking: (text: string) => void;
   onDelta: (text: string) => void;
   onStep?: (step: AgentStep) => void;
+  onThinkDelta?: (step: AgentStep, text: string) => void;
 };
 
 export type AgentStreamEvent = {
-  type: "delta" | "thinking" | "step";
+  type: "delta" | "thinking" | "step" | "think-delta";
   sessionId: string;
   text: string;
   step?: AgentStep | null;

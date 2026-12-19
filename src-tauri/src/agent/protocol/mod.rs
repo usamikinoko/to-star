@@ -4,6 +4,7 @@ mod request;
 use crate::agent::memory::ChatMessage;
 use crate::agent::models::ToolCall;
 use crate::agent::recorder::Recorder;
+use crate::agent::tools::ToolDef;
 use crate::storage::models::{ModelConfig, ProviderConfig};
 use futures_util::StreamExt;
 use futures_util::future::{Either, select};
@@ -84,8 +85,19 @@ pub async fn stream_chat(
     messages: &[ChatMessage],
     mut stop: watch::Receiver<bool>,
     recorder: &mut Recorder,
+    tools: &[ToolDef],
+    system_prompt: &str,
 ) -> StreamOutcome {
-    let response = match request::send_chat(provider, model, thinking_level, messages).await {
+    let response = match request::send_chat(
+        provider,
+        model,
+        thinking_level,
+        messages,
+        tools,
+        system_prompt,
+    )
+    .await
+    {
         Ok(response) => response,
         Err(error) => {
             return StreamOutcome {

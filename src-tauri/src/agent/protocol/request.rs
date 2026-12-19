@@ -1,6 +1,5 @@
 use crate::agent::memory::ChatMessage;
-use crate::agent::system::SYSTEM_PROMPT;
-use crate::agent::tools::definitions;
+use crate::agent::tools::ToolDef;
 use crate::providers::capabilities::thinking_levels_for_model;
 use crate::providers::validation::validate_base_url;
 use crate::storage::models::{ApiProtocol, ModelConfig, ProviderConfig};
@@ -39,9 +38,9 @@ fn apply_auth(request: RequestBuilder, protocol: ApiProtocol, api_key: &str) -> 
     }
 }
 
-fn chat_tools() -> Vec<Value> {
-    definitions()
-        .into_iter()
+fn chat_tools(tools: &[ToolDef]) -> Vec<Value> {
+    tools
+        .iter()
         .map(|item| {
             json!({
                 "type": "function",
@@ -55,9 +54,9 @@ fn chat_tools() -> Vec<Value> {
         .collect()
 }
 
-fn response_tools() -> Vec<Value> {
-    definitions()
-        .into_iter()
+fn response_tools(tools: &[ToolDef]) -> Vec<Value> {
+    tools
+        .iter()
         .map(|item| {
             json!({
                 "type": "function",
@@ -69,9 +68,9 @@ fn response_tools() -> Vec<Value> {
         .collect()
 }
 
-fn anthropic_tools() -> Vec<Value> {
-    definitions()
-        .into_iter()
+fn anthropic_tools(tools: &[ToolDef]) -> Vec<Value> {
+    tools
+        .iter()
         .map(|item| {
             json!({
                 "name": item.name,
@@ -217,6 +216,8 @@ fn build_body(
     model: &ModelConfig,
     thinking_level: &str,
     messages: &[ChatMessage],
+    tools: &[ToolDef],
+    system_prompt: &str,
 ) -> Value {
     let levels = thinking_levels_for_model(provider.protocol, &model.id);
     let supports_thinking = thinking_level != "Default" && levels.len() > 1;
@@ -224,12 +225,12 @@ fn build_body(
 
     match provider.protocol {
         ApiProtocol::OpenAiChatCompletions => {
-            let mut items = vec![json!({ "role": "system", "content": SYSTEM_PROMPT })];
+            let mut items = vec![json!({ "role": "system", "content": system_prompt })];
             items.extend(chat_messages(messages));
             let mut body = json!({
                 "model": model.id,
                 "messages": items,
-                "tools": chat_tools(),
+                "tools": chat_tools(tools),
                 "stream": true,
                 "stream_options": { "include_usage": true }
             });
@@ -243,9 +244,9 @@ fn build_body(
         ApiProtocol::OpenAiResponse => {
             let mut body = json!({
                 "model": model.id,
-                "instructions": SYSTEM_PROMPT,
+                "instructions": system_prompt,
                 "input": response_input(messages),
-                "tools": response_tools(),
+                "tools": response_tools(tools),
                 "stream": true
             });
 
@@ -263,9 +264,9 @@ fn build_body(
             };
             let mut body = json!({
                 "model": model.id,
-                "system": SYSTEM_PROMPT,
+                "system": system_prompt,
                 "messages": anthropic_messages(messages),
-                "tools": anthropic_tools(),
+                "tools": anthropic_tools(tools),
                 "stream": true,
                 "max_tokens": max_tokens
             });
@@ -318,6 +319,8 @@ pub async fn send_chat(
     model: &ModelConfig,
     thinking_level: &str,
     messages: &[ChatMessage],
+    tools: &[ToolDef],
+    system_prompt: &str,
 ) -> Result<Response, String> {
     let path = match provider.protocol {
         ApiProtocol::OpenAiChatCompletions => "chat/completions",
@@ -326,7 +329,14 @@ pub async fn send_chat(
     };
     let url = endpoint(&provider.base_url, path)?;
     let client = build_client()?;
-    let body = build_body(provider, model, thinking_level, messages);
+    let body = build_body(
+        provider,
+        model,
+        thinking_level,
+        messages,
+        tools,
+        system_prompt,
+    );
     let request = apply_auth(
         client.post(url).json(&body),
         provider.protocol,

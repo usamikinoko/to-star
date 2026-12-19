@@ -1,5 +1,6 @@
 pub mod memory;
 pub mod models;
+pub mod orchestrator;
 pub mod protocol;
 pub mod recorder;
 pub mod state;

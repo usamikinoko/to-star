@@ -126,3 +126,12 @@
   "13:20":
     type: feat
     description: 补全终止按钮样式与工作区菜单
+  "13:42":
+    type: feat
+    description: 接入 Tavily 网页搜索工具
+  "13:48":
+    type: feat
+    description: 新增 Multi-Agent 编排与模型配置
+  "13:52":
+    type: feat
+    description: 增强思考链子 Agent 分组展示
