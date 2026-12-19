@@ -159,3 +159,6 @@
   "15:15":
     type: feat
     description: 完善历史会话搜索与回到底部等体验
+  "15:23":
+    type: style
+    description: 统一历史会话搜索框与列表项尺寸字体

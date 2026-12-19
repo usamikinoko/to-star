@@ -70,6 +70,7 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
           ariaLabel="搜索历史会话"
           placeholder="搜索历史会话"
           buttonLabel="搜索历史会话"
+          compact
         />
       </div>
 

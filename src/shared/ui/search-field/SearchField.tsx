@@ -7,6 +7,7 @@ type SearchFieldProps = {
   ariaLabel: string;
   placeholder?: string;
   buttonLabel?: string;
+  compact?: boolean;
   class?: string;
 };
 
@@ -19,9 +20,12 @@ export const SearchField = (props: SearchFieldProps) => {
         type="button"
         aria-label={props.buttonLabel ?? "搜索"}
         onClick={() => inputRef?.focus()}
-        class="absolute left-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[4px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
+        class={cn(
+          "absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-[4px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30",
+          props.compact ? "left-0.5 h-7 w-7" : "left-1 h-7 w-7",
+        )}
       >
-        <SearchIcon class="h-4 w-4" />
+        <SearchIcon class={props.compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
       </button>
       <input
         ref={(element) => {
@@ -31,7 +35,10 @@ export const SearchField = (props: SearchFieldProps) => {
         onInput={(event) => props.onInput(event.currentTarget.value)}
         aria-label={props.ariaLabel}
         placeholder={props.placeholder}
-        class="h-9 w-full rounded-[4px] border border-border bg-card pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/15"
+        class={cn(
+          "w-full rounded-[4px] border border-border bg-card text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/15",
+          props.compact ? "h-8 pl-8 pr-2.5 text-[13px]" : "h-9 pl-9 pr-3 text-sm",
+        )}
       />
     </div>
   );
