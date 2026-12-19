@@ -1,0 +1,234 @@
+import { createSignal } from "solid-js";
+import { getErrorMessage } from "@/shared/lib/backend";
+import { logError, logInfo, logWarn } from "@/modules/logging/services/logger";
+import { notifyError } from "@/modules/message/state/messageStore";
+import * as agentApi from "../services/agentApi";
+import type {
+  AgentMessage,
+  AgentSession,
+  AgentSessionSummary,
+  SendPromptConfig,
+} from "../types/agent.types";
+
+export type LiveTurn = {
+  text: string;
+  thinking: string;
+  startedAt: number;
+};
+
+const [sessions, setSessions] = createSignal<AgentSessionSummary[]>([]);
+const [activeId, setActiveId] = createSignal<string | null>(null);
+const [session, setSession] = createSignal<AgentSession | null>(null);
+const [loading, setLoading] = createSignal(false);
+const [liveMap, setLiveMap] = createSignal<Record<string, LiveTurn>>({});
+const [failures, setFailures] = createSignal<Record<string, string | null>>({});
+let openSeq = 0;
+
+const titleOf = (text: string) => text.trim().split("\n")[0]?.trim().slice(0, 40) ?? "";
+
+const patchLive = (id: string, updater: (current: LiveTurn) => LiveTurn) => {
+  setLiveMap((previous) => {
+    const current = previous[id];
+
+    if (!current) {
+      return previous;
+    }
+
+    return { ...previous, [id]: updater(current) };
+  });
+};
+
+const clearLive = (id: string) => {
+  setLiveMap((previous) => {
+    if (!(id in previous)) {
+      return previous;
+    }
+
+    const next = { ...previous };
+    delete next[id];
+    return next;
+  });
+};
+
+const refreshSessions = async () => {
+  try {
+    const list = await agentApi.listSessions();
+    setSessions(list);
+    return list;
+  } catch (error) {
+    logWarn("agent", `读取会话列表失败：${getErrorMessage(error)}`);
+    return sessions();
+  }
+};
+
+const openSession = async (id: string) => {
+  const seq = ++openSeq;
+  setActiveId(id);
+  setSession(null);
+  setLoading(true);
+
+  try {
+    const loaded = await agentApi.getSession(id);
+
+    if (seq === openSeq) {
+      setSession(loaded);
+      setFailures((previous) => ({ ...previous, [id]: null }));
+      logInfo("agent", `打开会话：${id}`);
+    }
+  } catch (error) {
+    if (seq === openSeq) {
+      setSession(null);
+    }
+
+    throw error;
+  } finally {
+    if (seq === openSeq) {
+      setLoading(false);
+    }
+  }
+};
+
+const createSession = async () => {
+  const summary = await agentApi.createSession();
+  logInfo("agent", `新建会话：${summary.id}`);
+  await refreshSessions();
+  return summary;
+};
+
+const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: string) => {
+  const id = targetId ?? activeId();
+  const body = text.trim();
+
+  if (!id || !body || liveMap()[id]) {
+    return;
+  }
+
+  const title = titleOf(body);
+  const startedAt = Date.now();
+  setLiveMap((previous) => ({ ...previous, [id]: { text: "", thinking: "", startedAt } }));
+  setFailures((previous) => ({ ...previous, [id]: null }));
+  setSessions((previous) =>
+    previous.map((item) =>
+      item.id === id
+        ? { ...item, title: item.title || title, updatedAt: startedAt }
+        : item,
+    ),
+  );
+  setSession((previous) =>
+    previous && previous.id === id
+      ? {
+          ...previous,
+          title: previous.title || title,
+          updatedAt: startedAt,
+          messages: [...previous.messages, { role: "user", text: body }],
+        }
+      : previous,
+  );
+  logInfo("agent", `发送消息：session=${id} provider=${config.providerId} model=${config.modelId}`);
+
+  try {
+    const result = await agentApi.sendMessage(
+      { sessionId: id, text: body, ...config },
+      {
+        onThinking: (delta) => patchLive(id, (current) => ({ ...current, thinking: current.thinking + delta })),
+        onDelta: (delta) => patchLive(id, (current) => ({ ...current, text: current.text + delta })),
+      },
+    );
+    clearLive(id);
+
+    if (result.error) {
+      setFailures((previous) => ({ ...previous, [id]: result.error }));
+      logError("agent", `生成失败：session=${id} ${result.error}`);
+      notifyError(result.error);
+    }
+
+    if (result.message) {
+      const assistant: AgentMessage = result.message;
+      setSession((previous) =>
+        previous && previous.id === id
+          ? {
+              ...previous,
+              updatedAt: assistant.finishedAt ?? Date.now(),
+              messages: [...previous.messages, assistant],
+            }
+          : previous,
+      );
+
+      if (assistant.stopped) {
+        logInfo("agent", `已停止生成：session=${id}`);
+      } else if (!result.error) {
+        logInfo("agent", `回复完成：session=${id}`);
+      }
+    }
+
+    await refreshSessions();
+
+    if (activeId() === id && session()?.id === id && (result.message || result.error)) {
+      try {
+        const loaded = await agentApi.getSession(id);
+
+        if (activeId() === id) {
+          setSession(loaded);
+        }
+      } catch {
+        return;
+      }
+    }
+  } catch (error) {
+    clearLive(id);
+    const message = getErrorMessage(error);
+    setFailures((previous) => ({ ...previous, [id]: message }));
+    logError("agent", `发送失败：session=${id} ${message}`);
+    notifyError(message);
+  } finally {
+    clearLive(id);
+  }
+};
+
+const stopSession = async (id: string) => {
+  try {
+    await agentApi.stopGeneration(id);
+    logInfo("agent", `停止生成：session=${id}`);
+  } catch (error) {
+    logWarn("agent", `停止生成失败：${getErrorMessage(error)}`);
+  }
+};
+
+const deleteSession = async (id: string) => {
+  if (liveMap()[id]) {
+    await stopSession(id);
+  }
+
+  await agentApi.deleteSession(id);
+  logInfo("agent", `删除会话：${id}`);
+  setSessions((previous) => previous.filter((item) => item.id !== id));
+
+  if (activeId() === id) {
+    setActiveId(null);
+    setSession(null);
+  }
+
+  return sessions();
+};
+
+const revealSession = async (id: string) => {
+  await agentApi.revealSession(id);
+  logInfo("agent", `打开会话目录：${id}`);
+};
+
+export const agentStore = {
+  sessions,
+  activeId,
+  session,
+  loading,
+  live: liveMap,
+  failures,
+  refreshSessions,
+  openSession,
+  createSession,
+  sendPrompt,
+  stopSession,
+  deleteSession,
+  revealSession,
+  isSending: (id: string | null | undefined) => Boolean(id && liveMap()[id]),
+};

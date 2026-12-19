@@ -1,0 +1,92 @@
+12-18:
+  "23:29":
+    type: chore
+    description: 初始化 Vite、SolidJS 与 TypeScript 配置
+  "23:30":
+    type: feat
+    description: 配置 Tailwind 与 light 主题色板
+  "23:31":
+    type: feat
+    description: 添加 Solid UI 按钮与下拉菜单组件
+  "23:32":
+    type: feat
+    description: 初始化 Tauri2 无边框窗口与权限
+  "23:33":
+    type: feat
+    description: 实现自定义标题栏与窗口布局
+  "23:34":
+    type: feat
+    description: 实现应用菜单与全局搜索按钮
+  "23:35":
+    type: feat
+    description: 绑定窗口隐藏、缩放与关闭事件
+  "23:36":
+    type: feat
+    description: 配置路由与四个空白子页面
+  "23:37":
+    type: build
+    description: 添加 dev-run 启动脚本与退出清理
+  "23:38":
+    type: docs
+    description: 初始化 .gitignore 与开发日志
+12-19:
+  "00:09":
+    type: fix
+    description: 移除多余 cdylib 与 staticlib 修复链接失败
+  "00:10":
+    type: build
+    description: 精简开发调试信息以加快编译和链接
+  "00:51":
+    type: style
+    description: 调整标题栏尺寸与窗口内边距
+  "00:52":
+    type: style
+    description: 更新灰色主题、字体与阴影层级
+  "00:53":
+    type: feat
+    description: 新增路由历史与全局热键系统
+  "00:54":
+    type: feat
+    description: 完成设置页导航与配置搜索
+  "00:55":
+    type: feat
+    description: 完成快捷键设置子页面
+  "00:56":
+    type: feat
+    description: 完成欢迎页提示词输入与配置栏
+  "01:46":
+    type: style
+    description: 调整主色与窗口控制栏并精简欢迎页输入框
+  "01:47":
+    type: feat
+    description: 实现快捷键录制、冲突检测与持久化
+  "01:48":
+    type: feat
+    description: 新增本地数据存储与提供商后端命令
+  "01:49":
+    type: feat
+    description: 完成提供商配置页面与编辑弹窗
+  "01:50":
+    type: feat
+    description: 接入可用模型拉取与手动选择填充
+  "01:51":
+    type: feat
+    description: 完成模型可用性测试与提供商删除流程
+  "02:05":
+    type: style
+    description: 调整提供商按钮与模型配置行布局
+  "02:06":
+    type: feat
+    description: 接入欢迎页模型选择二级菜单
+  "02:07":
+    type: feat
+    description: 后端适配模型思考强度与选择持久化
+  "02:08":
+    type: feat
+    description: 完善键盘滚轮切换与思考强度联动
+  "10:42":
+    type: feat
+    description: 新增日志通知确认框与流式会话工作页
+  "10:43":
+    type: fix
+    description: 过滤空思考链并拆分流式解析模块
