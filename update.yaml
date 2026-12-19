@@ -147,3 +147,15 @@
   "15:02":
     type: fix
     description: 完善流式中断重试提示与边界兜底
+  "15:10":
+    type: feat
+    description: 限制多 Agent 最大执行步数与单轮工具数
+  "15:12":
+    type: style
+    description: 优化思考链紧凑布局与详情滚动高度
+  "15:14":
+    type: feat
+    description: 优化网页搜索直连与本地代理回退策略
+  "15:15":
+    type: feat
+    description: 完善历史会话搜索与回到底部等体验

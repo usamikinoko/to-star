@@ -1,8 +1,9 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { ContextMenu } from "@/shared/ui/context-menu";
 import { PlusIcon } from "@/shared/ui/icons/ActionIcons";
+import { SearchField } from "@/shared/ui/search-field";
 import { agentStore } from "../state/agentStore";
 import type { AgentSessionSummary } from "../types/agent.types";
 import { formatRelativeTime } from "../utils/format";
@@ -25,7 +26,20 @@ type MenuState = {
 
 export const AgentSidebar = (props: AgentSidebarProps) => {
   const [now, setNow] = createSignal(Date.now());
+  const [query, setQuery] = createSignal("");
   const [menu, setMenu] = createSignal<MenuState | null>(null);
+
+  const filteredSessions = createMemo(() => {
+    const keyword = query().trim().toLowerCase();
+
+    if (!keyword) {
+      return props.sessions;
+    }
+
+    return props.sessions.filter((session) =>
+      (session.title || "新会话").toLowerCase().includes(keyword),
+    );
+  });
 
   onMount(() => {
     const timer = window.setInterval(() => {
@@ -49,16 +63,27 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
         </Button>
       </div>
 
+      <div class="px-2 pb-2">
+        <SearchField
+          value={query()}
+          onInput={setQuery}
+          ariaLabel="搜索历史会话"
+          placeholder="搜索历史会话"
+          buttonLabel="搜索历史会话"
+        />
+      </div>
+
       <div class="px-3 pb-1 pt-1 text-[11px] font-medium text-muted-foreground">
         历史会话
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2" role="list">
-        <For each={props.sessions}>
+        <For each={filteredSessions()}>
           {(session) => (
             <button
               type="button"
               role="listitem"
+              title={session.title || "新会话"}
               class={cn(
                 "group flex h-8 w-full items-center gap-2 rounded-[4px] px-2 text-left text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
                 props.activeId === session.id
@@ -84,6 +109,11 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
             </button>
           )}
         </For>
+        <Show when={props.sessions.length > 0 && filteredSessions().length === 0}>
+          <div class="flex h-16 items-center justify-center text-xs text-muted-foreground">
+            无匹配会话
+          </div>
+        </Show>
       </div>
 
       <Show when={menu()}>

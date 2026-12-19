@@ -178,8 +178,18 @@ pub fn delegation_definition() -> ToolDef {
     }
 }
 
-pub fn main_definitions(include_delegation: bool) -> Vec<ToolDef> {
+pub fn worker_definitions(web_enabled: bool) -> Vec<ToolDef> {
     let mut list = definitions();
+
+    if !web_enabled {
+        list.retain(|item| item.name != "web_search");
+    }
+
+    list
+}
+
+pub fn main_definitions(include_delegation: bool, web_enabled: bool) -> Vec<ToolDef> {
+    let mut list = worker_definitions(web_enabled);
 
     if include_delegation {
         list.push(delegation_definition());
@@ -208,6 +218,7 @@ pub async fn execute(
     call: &ToolCall,
     workspace: &str,
     stop: &mut watch::Receiver<bool>,
+    search_state: &web::WebSearchState,
 ) -> (bool, String) {
     let root = match paths::root_of(workspace) {
         Ok(root) => root,
@@ -221,7 +232,7 @@ pub async fn execute(
     }
 
     if call.name == "web_search" {
-        return match web::search(&args, stop).await {
+        return match web::search(&args, stop, search_state).await {
             Ok(output) => (true, output),
             Err(error) => (false, error),
         };

@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { tabStore } from "@/modules/tabs/state/tabStore";
+import { ChevronDownIcon } from "@/shared/ui/icons/AppIcons";
 import { agentStore } from "../state/agentStore";
 import { AgentMarkdown } from "./AgentMarkdown";
 import { AgentMessageItem } from "./AgentMessageItem";
@@ -12,6 +13,15 @@ export const AgentThread = () => {
   let stick = true;
   let restoredKey = "";
   const [now, setNow] = createSignal(Date.now());
+  const [awayFromBottom, setAwayFromBottom] = createSignal(false);
+
+  const syncAwayFromBottom = () => {
+    if (!viewport) {
+      return;
+    }
+
+    setAwayFromBottom(viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight > 180);
+  };
 
   const activeId = () => agentStore.activeId();
   const activeSession = createMemo(() => {
@@ -92,12 +102,14 @@ export const AgentThread = () => {
 
             viewport.scrollTop = saved;
             stick = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 64;
+            syncAwayFromBottom();
           });
         } else {
           stick = true;
           queueMicrotask(() => {
             if (viewport) {
               viewport.scrollTop = viewport.scrollHeight;
+              syncAwayFromBottom();
             }
           });
         }
@@ -122,6 +134,7 @@ export const AgentThread = () => {
 
     if (viewport && stick) {
       viewport.scrollTop = viewport.scrollHeight;
+      setAwayFromBottom(false);
     }
   });
 
@@ -132,11 +145,24 @@ export const AgentThread = () => {
 
     stick = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 64;
     tabStore.recordViewport(viewport.scrollTop);
+    syncAwayFromBottom();
+  };
+
+  const scrollToBottom = () => {
+    if (!viewport) {
+      return;
+    }
+
+    stick = true;
+    viewport.scrollTop = viewport.scrollHeight;
+    setAwayFromBottom(false);
+    tabStore.recordViewport(viewport.scrollTop);
   };
 
   return (
-    <div ref={viewport} onScroll={onScroll} class="min-h-0 flex-1 overflow-y-auto">
-      <div class="mx-auto flex w-full max-w-[980px] flex-col gap-5 px-6 py-6">
+    <div class="relative min-h-0 flex-1 overflow-hidden">
+      <div ref={viewport} onScroll={onScroll} class="h-full overflow-y-auto">
+        <div class="mx-auto flex w-full max-w-[980px] flex-col gap-5 px-6 py-6">
         <For each={activeSession()?.messages ?? []}>
           {(message, index) => (
             <AgentMessageItem
@@ -198,7 +224,18 @@ export const AgentThread = () => {
             {agentStore.failures()[activeId()!]}
           </p>
         </Show>
+        </div>
       </div>
+      <Show when={awayFromBottom()}>
+        <button
+          type="button"
+          aria-label="滚动到底部"
+          class="absolute bottom-3 right-4 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-floating outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+          onClick={scrollToBottom}
+        >
+          <ChevronDownIcon class="h-3.5 w-3.5" />
+        </button>
+      </Show>
     </div>
   );
 };

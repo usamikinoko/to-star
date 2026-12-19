@@ -198,13 +198,13 @@ export const AgentTrace = (props: AgentTraceProps) => {
     <section class="overflow-hidden rounded-[4px] border border-border bg-muted/30">
       <button
         type="button"
-        class="flex h-9 w-full items-center gap-2 px-3 text-left text-xs outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
+        class="flex h-8 w-full items-center gap-1.5 px-2.5 text-left text-[11px] outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
         aria-expanded={open()}
         onClick={() => setOpen((value) => !value)}
       >
         <ChevronRightIcon
           class={cn(
-            "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
+            "h-3 w-3 shrink-0 text-muted-foreground transition-transform",
             open() && "rotate-90",
           )}
         />
@@ -213,12 +213,12 @@ export const AgentTrace = (props: AgentTraceProps) => {
         </span>
         <span class="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">{summary()}</span>
         <Show when={props.running}>
-          <span class="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary" />
+          <span class="h-1 w-1 shrink-0 animate-pulse rounded-full bg-primary" />
         </Show>
       </button>
 
       <Show when={open()}>
-        <ol class="flex flex-col gap-1 border-t border-border p-1.5">
+        <ol class="flex flex-col gap-0.5 border-t border-border p-1">
           <For each={groups()}>
             {(group) => {
               if (group.type === "step") {
@@ -241,20 +241,20 @@ export const AgentTrace = (props: AgentTraceProps) => {
                 <li class="overflow-hidden rounded-[4px] border border-border bg-card">
                   <button
                     type="button"
-                    class="flex min-h-9 w-full items-center gap-2 px-2 py-1.5 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
+                    class="flex min-h-8 w-full items-center gap-1.5 px-1.5 py-1 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
                     aria-expanded={isGroupOpen(group)}
                     onClick={() => toggleGroup(group)}
                   >
                     <ChevronRightIcon
                       class={cn(
-                        "h-3 w-3 shrink-0 text-muted-foreground transition-transform",
+                        "h-2.5 w-2.5 shrink-0 text-muted-foreground transition-transform",
                         isGroupOpen(group) && "rotate-90",
                       )}
                     />
-                    <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-muted text-muted-foreground">
-                      <BotIcon class="h-3.5 w-3.5" />
+                    <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] bg-muted text-muted-foreground">
+                      <BotIcon class="h-3 w-3" />
                     </span>
-                    <span class="shrink-0 text-xs font-medium text-foreground">
+                    <span class="shrink-0 text-[11px] font-medium text-foreground">
                       {group.agent.name}
                     </span>
                     <span class="min-w-0 truncate text-[10px] text-muted-foreground">
@@ -268,7 +268,7 @@ export const AgentTrace = (props: AgentTraceProps) => {
                     <Show when={status()}>
                       <span
                         class={cn(
-                          "ml-auto w-12 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground",
+                          "ml-auto w-11 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground",
                           group.spawn?.status === "error" && "text-destructive",
                         )}
                       >
@@ -278,11 +278,11 @@ export const AgentTrace = (props: AgentTraceProps) => {
                   </button>
 
                   <Show when={isGroupOpen(group)}>
-                    <div class="flex flex-col gap-1.5 border-t border-border bg-muted/20 p-1.5">
+                    <div class="flex max-h-[480px] flex-col gap-1 overflow-y-auto overscroll-contain border-t border-border bg-muted/20 p-1.5">
                       <Show when={task()}>
-                        <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-card px-2.5 py-2">
+                        <div class="flex flex-col gap-0.5 rounded-[4px] border border-border bg-card px-2 py-1.5">
                           <span class="text-[10px] font-medium text-muted-foreground">任务</span>
-                          <p class="whitespace-pre-wrap break-words text-xs leading-5 text-foreground/80">
+                          <p class="whitespace-pre-wrap break-words text-[11px] leading-5 text-foreground/80">
                             {task()}
                           </p>
                         </div>
@@ -299,16 +299,16 @@ export const AgentTrace = (props: AgentTraceProps) => {
                         </For>
                       </div>
                       <Show when={group.steps.length === 0 && group.spawn?.status === "running"}>
-                        <p class="px-2 py-1.5 text-xs leading-5 text-muted-foreground">
+                        <p class="px-2 py-1 text-[11px] leading-5 text-muted-foreground">
                           正在准备子任务…
                         </p>
                       </Show>
                       <Show when={result()}>
-                        <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-card px-2.5 py-2">
+                        <div class="flex flex-col gap-0.5 rounded-[4px] border border-border bg-card px-2 py-1.5">
                           <span class="text-[10px] font-medium text-muted-foreground">结果</span>
                           <p
                             class={cn(
-                              "whitespace-pre-wrap break-words text-xs leading-5",
+                              "whitespace-pre-wrap break-words text-[11px] leading-5",
                               group.spawn?.status === "error"
                                 ? "text-destructive"
                                 : "text-foreground/80",

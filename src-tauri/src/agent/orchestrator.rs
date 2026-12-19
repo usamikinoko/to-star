@@ -1,59 +1,19 @@
+use crate::agent::events::{emit_segment, emit_step};
 use crate::agent::memory::ChatMessage;
-use crate::agent::models::{AgentStep, AgentStepAgent, AgentStreamEvent, AgentUsage};
+use crate::agent::models::AgentStep;
 use crate::agent::protocol;
 use crate::agent::recorder::{Recorder, clip_detail};
-use crate::agent::system::{SUBAGENT_PROMPT, main_prompt};
-use crate::agent::tools::{self, ToolDef};
+use crate::agent::subagent::{SubAgentRuntime, role_label, run_subagent, task_arg};
+use crate::agent::system::main_prompt;
+use crate::agent::tools::{self, web::WebSearchState};
+use crate::agent::{MAX_AGENT_STEPS, MAX_SUBAGENT_STEPS, MAX_TOOL_CALLS_PER_ROUND};
 use crate::storage::models::{ModelConfig, ProviderConfig};
 use serde_json::Value;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tokio::sync::watch;
 
-pub const MAX_TOOL_ROUNDS: usize = 12;
-const MAX_SUBAGENT_ROUNDS: usize = 8;
+const MAX_TOOL_ROUNDS: usize = 12;
 const MAX_SUBAGENTS_PER_TURN: usize = 6;
-
-#[derive(Clone)]
-pub struct SubAgentRuntime {
-    pub provider: ProviderConfig,
-    pub model: ModelConfig,
-    pub thinking_level: String,
-}
-
-struct SubAgentOutcome {
-    stopped: bool,
-    error: Option<String>,
-    text: String,
-    steps: Vec<AgentStep>,
-    usage: AgentUsage,
-    thinking_ms: u64,
-}
-
-pub fn emit_step(app: &AppHandle, session_id: &str, step: AgentStep) {
-    let payload = AgentStreamEvent {
-        kind: "step".to_string(),
-        session_id: session_id.to_string(),
-        text: String::new(),
-        step: Some(step),
-        segment: None,
-        segment_count: None,
-        remove_steps: None,
-    };
-    let _ = app.emit("agent-event", payload);
-}
-
-fn emit_segment(app: &AppHandle, session_id: &str) {
-    let payload = AgentStreamEvent {
-        kind: "segment".to_string(),
-        session_id: session_id.to_string(),
-        text: String::new(),
-        step: None,
-        segment: None,
-        segment_count: None,
-        remove_steps: None,
-    };
-    let _ = app.emit("agent-event", payload);
-}
 
 fn start_main_tool(
     app: &AppHandle,
@@ -74,125 +34,8 @@ fn start_main_tool(
     step
 }
 
-fn text_arg(args: &Value, key: &str) -> String {
-    args.get(key)
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .trim()
-        .to_string()
-}
-
-async fn run_subagent(
-    app: &AppHandle,
-    session_id: &str,
-    workspace: &str,
-    runtime: &SubAgentRuntime,
-    tools: &[ToolDef],
-    index: usize,
-    role: &str,
-    task: &str,
-    stop: &mut watch::Receiver<bool>,
-) -> SubAgentOutcome {
-    let id = format!("sub-{index}");
-    let agent = AgentStepAgent {
-        id: id.clone(),
-        name: format!("子 Agent {index}"),
-        role: role.to_string(),
-        task: Some(task.to_string()),
-        model: Some(runtime.model.id.clone()),
-    };
-    let mut recorder = Recorder::for_agent(&runtime.model.id, &format!("{id}-"), agent);
-    let mut conversation = vec![ChatMessage::text("user", task)];
-    let mut stopped = false;
-    let mut error: Option<String> = None;
-
-    for round in 0..MAX_SUBAGENT_ROUNDS {
-        recorder.reset_round();
-        let outcome = protocol::stream_chat(
-            app,
-            session_id,
-            &runtime.provider,
-            &runtime.model,
-            &runtime.thinking_level,
-            &conversation,
-            stop.clone(),
-            &mut recorder,
-            tools,
-            SUBAGENT_PROMPT,
-        )
-        .await;
-
-        if outcome.stopped {
-            stopped = true;
-            break;
-        }
-
-        if let Some(message) = outcome.error.clone() {
-            error = Some(message);
-            break;
-        }
-
-        if outcome.tool_calls.is_empty() {
-            break;
-        }
-
-        if round + 1 >= MAX_SUBAGENT_ROUNDS {
-            error = Some("子 Agent 工具调用轮次超过上限".to_string());
-            break;
-        }
-
-        conversation.push(ChatMessage {
-            role: "assistant".to_string(),
-            content: recorder.tail_round_text(),
-            tool_calls: outcome.tool_calls.clone(),
-            tool_call_id: None,
-        });
-
-        for call in outcome.tool_calls {
-            if *stop.borrow() {
-                stopped = true;
-                break;
-            }
-
-            let args = tools::call_arguments(&call);
-            let label = tools::label_of(&call.name);
-            let step = recorder.tool_started(&call.name, &label, &args);
-            emit_step(app, session_id, step.clone());
-            let (ok, output) = tools::execute(&call, workspace, stop).await;
-
-            if let Some(snapshot) = recorder.tool_finished(&step.id, ok, &output) {
-                emit_step(app, session_id, snapshot);
-            }
-
-            let content = if ok {
-                output
-            } else {
-                format!("工具执行失败：{output}")
-            };
-            conversation.push(ChatMessage::tool_result(&call.id, content));
-
-            if *stop.borrow() {
-                stopped = true;
-                break;
-            }
-        }
-
-        if stopped {
-            break;
-        }
-    }
-
-    let failed = error.is_some() && !stopped;
-    let message = recorder.finish(stopped, failed);
-
-    SubAgentOutcome {
-        stopped,
-        error,
-        text: message.text.trim().to_string(),
-        steps: message.steps.unwrap_or_default(),
-        usage: message.usage.unwrap_or_default(),
-        thinking_ms: message.thinking_ms.unwrap_or_default(),
-    }
+fn step_limit_error() -> String {
+    format!("已达到最大执行步数（{MAX_AGENT_STEPS} 步）上限")
 }
 
 pub async fn run_turns(
@@ -207,16 +50,21 @@ pub async fn run_turns(
     mut conversation: Vec<ChatMessage>,
     stop: &mut watch::Receiver<bool>,
     recorder: &mut Recorder,
+    search_state: &WebSearchState,
 ) -> (bool, Option<String>) {
-    let worker_tools = tools::definitions();
-    let main_tools = tools::main_definitions(multi_agent_enabled);
     let system_prompt = main_prompt(multi_agent_enabled);
     let mut stopped = false;
     let mut error: Option<String> = None;
     let mut subagent_count = 0usize;
 
     for round in 0..MAX_TOOL_ROUNDS {
+        if recorder.step_count() >= MAX_AGENT_STEPS {
+            error = Some(step_limit_error());
+            break;
+        }
+
         recorder.reset_round();
+        let main_tools = tools::main_definitions(multi_agent_enabled, !search_state.disabled());
         let outcome = protocol::stream_chat(
             app,
             session_id,
@@ -250,6 +98,18 @@ pub async fn run_turns(
             break;
         }
 
+        if outcome.tool_calls.len() > MAX_TOOL_CALLS_PER_ROUND {
+            error = Some(format!(
+                "单轮工具调用数量超过上限（{MAX_TOOL_CALLS_PER_ROUND}）"
+            ));
+            break;
+        }
+
+        if recorder.step_count() >= MAX_AGENT_STEPS {
+            error = Some(step_limit_error());
+            break;
+        }
+
         conversation.push(ChatMessage {
             role: "assistant".to_string(),
             content: recorder.tail_round_text(),
@@ -263,19 +123,27 @@ pub async fn run_turns(
                 break;
             }
 
+            if recorder.step_count() >= MAX_AGENT_STEPS {
+                error = Some(step_limit_error());
+                break;
+            }
+
             let args = tools::call_arguments(&call);
             let label = tools::label_of(&call.name);
 
             if call.name == "spawn_subagent" {
                 let step = start_main_tool(app, session_id, recorder, &call.name, &label, &args);
-                let role = text_arg(&args, "name");
-                let task = text_arg(&args, "task");
+                let role = role_label(&args);
+                let task = task_arg(&args);
+                let remaining = MAX_AGENT_STEPS.saturating_sub(recorder.step_count());
                 let invalid = if !multi_agent_enabled {
                     Some("多 Agent 编排已在设置中关闭".to_string())
                 } else if task.is_empty() {
                     Some("缺少参数：task".to_string())
                 } else if subagent_count >= MAX_SUBAGENTS_PER_TURN {
                     Some("本轮子 Agent 委派数量已达上限".to_string())
+                } else if remaining == 0 {
+                    Some(step_limit_error())
                 } else {
                     None
                 };
@@ -293,21 +161,17 @@ pub async fn run_turns(
                 }
 
                 subagent_count += 1;
-                let role_label = if role.is_empty() {
-                    "通用执行".to_string()
-                } else {
-                    role
-                };
                 let result = run_subagent(
                     app,
                     session_id,
                     workspace,
                     sub_runtime,
-                    &worker_tools,
                     subagent_count,
-                    &role_label,
+                    &role,
                     &task,
+                    remaining.min(MAX_SUBAGENT_STEPS),
                     stop,
+                    search_state,
                 )
                 .await;
                 recorder.absorb(result.steps, result.usage.clone(), result.thinking_ms);
@@ -340,7 +204,7 @@ pub async fn run_turns(
             }
 
             let step = start_main_tool(app, session_id, recorder, &call.name, &label, &args);
-            let (ok, output) = tools::execute(&call, workspace, stop).await;
+            let (ok, output) = tools::execute(&call, workspace, stop, search_state).await;
 
             if let Some(snapshot) = recorder.tool_finished(&step.id, ok, &output) {
                 emit_step(app, session_id, snapshot);
@@ -359,7 +223,7 @@ pub async fn run_turns(
             }
         }
 
-        if stopped {
+        if stopped || error.is_some() {
             break;
         }
     }

@@ -21,7 +21,6 @@ pub fn clip_detail(text: &str) -> String {
     clipped.push_str("\n…（已截断）");
     clipped
 }
-
 #[derive(Clone)]
 pub struct Recorder {
     started_at: u64,
@@ -44,7 +43,6 @@ impl Recorder {
     pub fn new(model: &str) -> Self {
         Self::with_context(model, "", None)
     }
-
     pub fn for_agent(model: &str, id_prefix: &str, agent: AgentStepAgent) -> Self {
         Self::with_context(model, id_prefix, Some(agent))
     }
@@ -71,7 +69,6 @@ impl Recorder {
     pub fn is_sub_agent(&self) -> bool {
         self.agent.is_some()
     }
-
     fn current_segment_mut(&mut self) -> &mut AgentSegment {
         if self.segments.is_empty() {
             self.segments.push(AgentSegment::default());
@@ -106,6 +103,13 @@ impl Recorder {
             .iter()
             .flat_map(|segment| segment.steps.iter().map(|step| step.id.clone()))
             .collect()
+    }
+
+    pub fn step_count(&self) -> usize {
+        self.segments
+            .iter()
+            .map(|segment| segment.steps.len())
+            .sum()
     }
 
     pub fn progress(&self) -> usize {

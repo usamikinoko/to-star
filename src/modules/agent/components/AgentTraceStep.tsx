@@ -82,20 +82,20 @@ export const AgentTraceStep = (props: AgentTraceStepProps) => {
     <div class="flex flex-col">
       <button
         type="button"
-        class="flex min-h-9 w-full items-center gap-2 rounded-[4px] px-2 py-1.5 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/40"
+        class="flex min-h-8 w-full items-center gap-1.5 rounded-[4px] px-1.5 py-1 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/40"
         aria-expanded={props.expanded}
         onClick={props.onToggle}
       >
         <ChevronRightIcon
           class={cn(
-            "h-3 w-3 shrink-0 text-muted-foreground transition-transform",
+            "h-2.5 w-2.5 shrink-0 text-muted-foreground transition-transform",
             props.expanded && "rotate-90",
           )}
         />
-        <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-muted text-muted-foreground">
-          <Dynamic component={iconOf(props.step)} class="h-3.5 w-3.5" />
+        <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] bg-muted text-muted-foreground">
+          <Dynamic component={iconOf(props.step)} class="h-3 w-3" />
         </span>
-        <span class="min-w-0 flex-1 truncate text-xs text-foreground">
+        <span class="min-w-0 flex-1 truncate text-[11px] leading-4 text-foreground">
           {props.step.title || (isTool() ? "工具调用" : "思考")}
         </span>
         <Show when={isTool() && props.step.tool?.name && props.step.tool?.name !== "spawn_subagent"}>
@@ -106,7 +106,7 @@ export const AgentTraceStep = (props: AgentTraceStepProps) => {
         <Show when={status()}>
           <span
             class={cn(
-              "w-12 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground",
+              "w-11 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground",
               props.step.status === "error" && "text-destructive",
             )}
           >
@@ -116,11 +116,11 @@ export const AgentTraceStep = (props: AgentTraceStepProps) => {
       </button>
 
       <Show when={props.expanded}>
-        <div class="ml-7 mr-1 mb-1.5 flex flex-col gap-3 rounded-[4px] border border-border bg-card px-3 py-2.5">
+        <div class="ml-6 mr-1 mb-1 flex max-h-[480px] flex-col gap-2 overflow-y-auto overscroll-contain rounded-[4px] border border-border bg-card px-2.5 py-2">
           <Show when={args()}>
-            <div class="flex flex-col gap-1.5">
+            <div class="flex flex-col gap-1">
               <span class="text-[10px] font-medium text-muted-foreground">参数</span>
-              <pre class="overflow-x-auto whitespace-pre-wrap break-all rounded-[4px] bg-muted/60 px-3 py-2 font-mono text-[10px] leading-4 text-foreground/80">
+              <pre class="overflow-x-auto whitespace-pre-wrap break-all rounded-[4px] bg-muted/60 px-2 py-1.5 font-mono text-[10px] leading-4 text-foreground/80">
                 {args()}
               </pre>
             </div>
@@ -129,13 +129,13 @@ export const AgentTraceStep = (props: AgentTraceStepProps) => {
             when={detail()}
             fallback={
               <Show when={props.step.status === "running"}>
-                <p class="text-xs leading-5 text-muted-foreground">
+                <p class="text-[11px] leading-5 text-muted-foreground">
                   {isTool() ? "正在执行工具…" : "正在思考…"}
                 </p>
               </Show>
             }
           >
-            <div class="flex flex-col gap-1.5">
+            <div class="flex flex-col gap-1">
               <span class="text-[10px] font-medium text-muted-foreground">
                 {isTool() ? "输出" : "思考内容"}
               </span>
@@ -144,7 +144,7 @@ export const AgentTraceStep = (props: AgentTraceStepProps) => {
                 fallback={
                   <p
                     class={cn(
-                      "whitespace-pre-wrap break-words text-xs leading-5",
+                      "whitespace-pre-wrap break-words text-[11px] leading-5",
                       props.step.status === "error"
                         ? "text-destructive"
                         : "text-foreground/80",
@@ -156,7 +156,7 @@ export const AgentTraceStep = (props: AgentTraceStepProps) => {
               >
                 <pre
                   class={cn(
-                    "overflow-x-auto whitespace-pre-wrap break-words rounded-[4px] bg-muted/60 px-3 py-2 font-mono text-[10px] leading-4",
+                    "overflow-x-auto whitespace-pre-wrap break-words rounded-[4px] bg-muted/60 px-2 py-1.5 font-mono text-[10px] leading-4",
                     props.step.status === "error"
                       ? "text-destructive"
                       : "text-foreground/80",

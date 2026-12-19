@@ -2,11 +2,45 @@ use crate::agent::retry::{
     MAX_RETRIES, backoff_delay, is_retryable_status, parse_retry_after, wait_or_stop,
 };
 use serde_json::{Value, json};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::sync::watch;
 
 const OUTPUT_LIMIT: usize = 12_000;
 const SNIPPET_LIMIT: usize = 420;
+const DEFAULT_PROXY_URL: &str = "http://127.0.0.1:7897";
+
+#[derive(Default)]
+pub struct WebSearchState {
+    prefer_proxy: AtomicBool,
+    disabled: AtomicBool,
+}
+
+impl WebSearchState {
+    pub fn prefer_proxy(&self) -> bool {
+        self.prefer_proxy.load(Ordering::Relaxed)
+    }
+
+    pub fn mark_prefer_proxy(&self) {
+        self.prefer_proxy.store(true, Ordering::Relaxed);
+    }
+
+    pub fn disabled(&self) -> bool {
+        self.disabled.load(Ordering::Relaxed)
+    }
+
+    pub fn disable(&self) {
+        self.disabled.store(true, Ordering::Relaxed);
+    }
+}
+
+fn proxy_url() -> String {
+    std::env::var("TAVILY_PROXY_URL")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| DEFAULT_PROXY_URL.to_string())
+}
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("").trim()
@@ -56,19 +90,82 @@ fn error_message(raw: &str, status: reqwest::StatusCode) -> String {
     }
 }
 
+fn build_client(proxy: Option<&str>) -> Result<reqwest::Client, String> {
+    let builder = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(40));
+
+    let builder = match proxy {
+        Some(url) => {
+            let configured = reqwest::Proxy::all(url)
+                .map_err(|error| format!("本地代理配置无效（{url}）：{error}"))?;
+            builder.proxy(configured)
+        }
+        None => builder.no_proxy(),
+    };
+
+    builder
+        .build()
+        .map_err(|error| format!("网络客户端初始化失败：{error}"))
+}
+
+fn format_results(payload: &Value, query: &str, max_results: usize) -> String {
+    let results = payload
+        .get("results")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+
+    if results.is_empty() {
+        return format!("查询：{query}\n未找到相关网页结果。");
+    }
+
+    let mut parts = vec![format!("查询：{query}")];
+
+    if let Some(answer) = payload.get("answer").and_then(Value::as_str) {
+        if !answer.trim().is_empty() {
+            parts.push(format!("摘要：{}", answer.trim()));
+        }
+    }
+
+    for (index, item) in results.iter().take(max_results).enumerate() {
+        let title = text(item, "title");
+        let url = text(item, "url");
+        let content = text(item, "content");
+        let snippet = clip(content, SNIPPET_LIMIT);
+        parts.push(format!(
+            "{}. {}\n{}\n{}",
+            index + 1,
+            if title.is_empty() {
+                "未命名结果"
+            } else {
+                title
+            },
+            url,
+            snippet
+        ));
+    }
+
+    clip(&parts.join("\n\n"), OUTPUT_LIMIT)
+}
+
 async fn wait_retry(
     stop: &mut watch::Receiver<bool>,
     retries: u32,
     retry_after: Option<Duration>,
 ) -> bool {
-    if wait_or_stop(stop, backoff_delay(retries, retry_after)).await {
-        return false;
-    }
-
-    true
+    !wait_or_stop(stop, backoff_delay(retries, retry_after)).await
 }
 
-pub async fn search(args: &Value, stop: &mut watch::Receiver<bool>) -> Result<String, String> {
+pub async fn search(
+    args: &Value,
+    stop: &mut watch::Receiver<bool>,
+    state: &WebSearchState,
+) -> Result<String, String> {
+    if state.disabled() {
+        return Err("网页搜索工具已在当前对话中停用（直连与本地代理均不可用）".to_string());
+    }
+
     let query = text(args, "query");
 
     if query.is_empty() {
@@ -93,11 +190,8 @@ pub async fn search(args: &Value, stop: &mut watch::Receiver<bool>) -> Result<St
         "advanced" => "advanced",
         _ => "basic",
     };
-    let client = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(40))
-        .build()
-        .map_err(|error| format!("网络客户端初始化失败：{error}"))?;
+    let direct = build_client(None)?;
+    let proxy = build_client(Some(&proxy_url()))?;
     let body = json!({
         "api_key": api_key,
         "query": query,
@@ -114,6 +208,12 @@ pub async fn search(args: &Value, stop: &mut watch::Receiver<bool>) -> Result<St
             return Err("网页搜索已停止".to_string());
         }
 
+        if state.disabled() {
+            return Err("网页搜索工具已在当前对话中停用（直连与本地代理均不可用）".to_string());
+        }
+
+        let use_proxy = state.prefer_proxy();
+        let client = if use_proxy { &proxy } else { &direct };
         let response = match client
             .post("https://api.tavily.com/search")
             .json(&body)
@@ -128,18 +228,17 @@ pub async fn search(args: &Value, stop: &mut watch::Receiver<bool>) -> Result<St
                     format!("Tavily 请求失败：{error}")
                 };
 
-                if retries >= MAX_RETRIES {
-                    return Err(message);
+                if !use_proxy {
+                    state.mark_prefer_proxy();
+                    retries = 0;
+                    continue;
                 }
 
-                let ok = wait_retry(stop, retries, None).await;
-                retries += 1;
-
-                if !ok {
-                    return Err("网页搜索已停止".to_string());
-                }
-
-                continue;
+                state.disable();
+                return Err(format!(
+                    "{message}（本地 {} 代理无法访问，本次对话已停用网页搜索）",
+                    proxy_url()
+                ));
             }
         };
         let status = response.status();
@@ -149,36 +248,57 @@ pub async fn search(args: &Value, stop: &mut watch::Receiver<bool>) -> Result<St
             Err(error) => {
                 let message = format!("读取 Tavily 响应失败：{error}");
 
-                if retries >= MAX_RETRIES {
-                    return Err(message);
+                if !use_proxy {
+                    state.mark_prefer_proxy();
+                    retries = 0;
+                    continue;
                 }
 
-                let ok = wait_retry(stop, retries, None).await;
-                retries += 1;
-
-                if !ok {
-                    return Err("网页搜索已停止".to_string());
-                }
-
-                continue;
+                state.disable();
+                return Err(format!(
+                    "{message}（本地 {} 代理无法访问，本次对话已停用网页搜索）",
+                    proxy_url()
+                ));
             }
         };
 
         if !status.is_success() {
             let message = error_message(&raw, status);
 
-            if !is_retryable_status(status.as_u16()) || retries >= MAX_RETRIES {
-                return Err(message);
+            if is_retryable_status(status.as_u16()) {
+                if retries < MAX_RETRIES {
+                    let ok = wait_retry(stop, retries, retry_after).await;
+                    retries += 1;
+
+                    if !ok {
+                        return Err("网页搜索已停止".to_string());
+                    }
+
+                    continue;
+                }
+
+                if !use_proxy {
+                    state.mark_prefer_proxy();
+                    retries = 0;
+                    continue;
+                }
+
+                state.disable();
+                return Err(format!(
+                    "{message}（本地 {} 代理仍无法访问，本次对话已停用网页搜索）",
+                    proxy_url()
+                ));
             }
 
-            let ok = wait_retry(stop, retries, retry_after).await;
-            retries += 1;
-
-            if !ok {
-                return Err("网页搜索已停止".to_string());
+            if use_proxy {
+                state.disable();
+                return Err(format!(
+                    "{message}（本地 {} 代理请求失败，本次对话已停用网页搜索）",
+                    proxy_url()
+                ));
             }
 
-            continue;
+            return Err(message);
         }
 
         let payload: Value = match serde_json::from_str(&raw) {
@@ -186,56 +306,31 @@ pub async fn search(args: &Value, stop: &mut watch::Receiver<bool>) -> Result<St
             Err(error) => {
                 let message = format!("解析 Tavily 响应失败：{error}");
 
-                if retries >= MAX_RETRIES {
-                    return Err(message);
+                if retries < MAX_RETRIES {
+                    let ok = wait_retry(stop, retries, None).await;
+                    retries += 1;
+
+                    if !ok {
+                        return Err("网页搜索已停止".to_string());
+                    }
+
+                    continue;
                 }
 
-                let ok = wait_retry(stop, retries, None).await;
-                retries += 1;
-
-                if !ok {
-                    return Err("网页搜索已停止".to_string());
+                if !use_proxy {
+                    state.mark_prefer_proxy();
+                    retries = 0;
+                    continue;
                 }
 
-                continue;
+                state.disable();
+                return Err(format!(
+                    "{message}（本地 {} 代理仍无法访问，本次对话已停用网页搜索）",
+                    proxy_url()
+                ));
             }
         };
-        let results = payload
-            .get("results")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
 
-        if results.is_empty() {
-            return Ok(format!("查询：{query}\n未找到相关网页结果。"));
-        }
-
-        let mut parts = vec![format!("查询：{query}")];
-
-        if let Some(answer) = payload.get("answer").and_then(Value::as_str) {
-            if !answer.trim().is_empty() {
-                parts.push(format!("摘要：{}", answer.trim()));
-            }
-        }
-
-        for (index, item) in results.iter().take(max_results).enumerate() {
-            let title = text(item, "title");
-            let url = text(item, "url");
-            let content = text(item, "content");
-            let snippet = clip(content, SNIPPET_LIMIT);
-            parts.push(format!(
-                "{}. {}\n{}\n{}",
-                index + 1,
-                if title.is_empty() {
-                    "未命名结果"
-                } else {
-                    title
-                },
-                url,
-                snippet
-            ));
-        }
-
-        return Ok(clip(&parts.join("\n\n"), OUTPUT_LIMIT));
+        return Ok(format_results(&payload, query, max_results));
     }
 }

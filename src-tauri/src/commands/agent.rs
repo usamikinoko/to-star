@@ -2,10 +2,12 @@ use crate::agent::memory::window_messages;
 use crate::agent::models::{
     AgentMessage, AgentSession, AgentSessionSummary, SendMessageRequest, SendMessageResult,
 };
-use crate::agent::orchestrator::{self, SubAgentRuntime};
+use crate::agent::orchestrator;
 use crate::agent::recorder::{Recorder, now_ms};
 use crate::agent::state::GenerationState;
 use crate::agent::store;
+use crate::agent::subagent::SubAgentRuntime;
+use crate::agent::tools::web::WebSearchState;
 use crate::storage::models::{ModelConfig, MultiAgentConfig, ProviderConfig};
 use crate::storage::repository::{StoreState, with_store_read};
 use tauri::{AppHandle, State};
@@ -245,6 +247,7 @@ pub async fn send_message(
 
     let messages = window_messages(&session.messages);
     let mut recorder = Recorder::new(&model.id);
+    let search_state = WebSearchState::default();
     let (stopped, error) = orchestrator::run_turns(
         &app,
         &request.session_id,
@@ -257,6 +260,7 @@ pub async fn send_message(
         messages,
         &mut stop,
         &mut recorder,
+        &search_state,
     )
     .await;
     generation.finish(&request.session_id);
