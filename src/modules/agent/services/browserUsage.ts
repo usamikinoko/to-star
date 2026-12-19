@@ -36,15 +36,18 @@ export const applyChatUsage = (usage: AgentUsage, raw: unknown) => {
   const prompt = Number(value.prompt_tokens ?? 0) || 0;
   const completion = Number(value.completion_tokens ?? 0) || 0;
   const cached =
-    Number((value.prompt_tokens_details as Record<string, unknown> | undefined)?.cached_tokens) ||
-    0;
+    Math.max(
+      Number((value.prompt_tokens_details as Record<string, unknown> | undefined)?.cached_tokens) || 0,
+      Number(value.prompt_cache_hit_tokens ?? 0) || 0,
+    );
+  const cacheMiss = Number(value.prompt_cache_miss_tokens ?? 0) || 0;
   const reasoning =
     Number(
       (value.completion_tokens_details as Record<string, unknown> | undefined)?.reasoning_tokens,
     ) || 0;
 
   mergeUsage(usage, {
-    input: Math.max(prompt - cached, 0),
+    input: cacheMiss > 0 ? cacheMiss : Math.max(prompt - cached, 0),
     output: completion,
     cacheRead: cached,
     reasoning,

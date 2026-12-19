@@ -1,14 +1,26 @@
-use crate::agent::models::{AgentStreamEvent, AgentUsage};
+use crate::agent::models::{AgentStreamEvent, AgentUsage, ToolCall};
 use crate::agent::recorder::Recorder;
 use crate::storage::models::ApiProtocol;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter};
+
+mod anthropic;
+mod chat;
+mod responses;
+
+struct ToolAccum {
+    key: String,
+    id: String,
+    name: String,
+    arguments: String,
+}
 
 pub struct Parser<'a> {
     app: &'a AppHandle,
     session_id: &'a str,
     protocol: ApiProtocol,
     recorder: &'a mut Recorder,
+    tool_calls: Vec<ToolAccum>,
 }
 
 fn number(value: Option<&Value>) -> u64 {
@@ -35,6 +47,7 @@ impl<'a> Parser<'a> {
             session_id,
             protocol,
             recorder,
+            tool_calls: Vec::new(),
         }
     }
 
@@ -43,29 +56,26 @@ impl<'a> Parser<'a> {
             kind: kind.to_string(),
             session_id: self.session_id.to_string(),
             text: text.to_string(),
+            step: None,
         };
         let _ = self.app.emit("agent-event", payload);
     }
 
-    fn thinking(&mut self, text: &str) {
-        if text.is_empty() {
-            return;
+    pub(super) fn thinking(&mut self, text: &str) {
+        if !text.is_empty() {
+            self.recorder.thinking(text);
+            self.emit("thinking", text);
         }
-
-        self.recorder.thinking(text);
-        self.emit("thinking", text);
     }
 
-    fn delta(&mut self, text: &str) {
-        if text.is_empty() {
-            return;
+    pub(super) fn delta(&mut self, text: &str) {
+        if !text.is_empty() {
+            self.recorder.delta(text);
+            self.emit("delta", text);
         }
-
-        self.recorder.delta(text);
-        self.emit("delta", text);
     }
 
-    fn merge_usage(
+    pub(super) fn merge_usage(
         &mut self,
         input: u64,
         output: u64,
@@ -83,29 +93,30 @@ impl<'a> Parser<'a> {
         });
     }
 
-    fn apply_chat_usage(&mut self, usage: &Value) {
+    pub(super) fn apply_chat_usage(&mut self, usage: &Value) {
         let prompt = number(usage.get("prompt_tokens"));
         let completion = number(usage.get("completion_tokens"));
         let cached = number(
             usage
                 .get("prompt_tokens_details")
                 .and_then(|details| details.get("cached_tokens")),
-        );
+        )
+        .max(number(usage.get("prompt_cache_hit_tokens")));
+        let cache_miss = number(usage.get("prompt_cache_miss_tokens"));
         let reasoning = number(
             usage
                 .get("completion_tokens_details")
                 .and_then(|details| details.get("reasoning_tokens")),
         );
-        self.merge_usage(
-            prompt.saturating_sub(cached),
-            completion,
-            cached,
-            0,
-            reasoning,
-        );
+        let input = if cache_miss > 0 {
+            cache_miss
+        } else {
+            prompt.saturating_sub(cached)
+        };
+        self.merge_usage(input, completion, cached, 0, reasoning);
     }
 
-    fn apply_responses_usage(&mut self, usage: &Value) {
+    pub(super) fn apply_responses_usage(&mut self, usage: &Value) {
         let input = number(usage.get("input_tokens"));
         let output = number(usage.get("output_tokens"));
         let cached = number(
@@ -121,7 +132,7 @@ impl<'a> Parser<'a> {
         self.merge_usage(input.saturating_sub(cached), output, cached, 0, reasoning);
     }
 
-    fn apply_anthropic_usage(&mut self, usage: &Value) {
+    pub(super) fn apply_anthropic_usage(&mut self, usage: &Value) {
         self.merge_usage(
             number(usage.get("input_tokens")),
             number(usage.get("output_tokens")),
@@ -129,47 +140,6 @@ impl<'a> Parser<'a> {
             number(usage.get("cache_creation_input_tokens")),
             0,
         );
-    }
-
-    fn handle_chat_delta(&mut self, delta: Option<&Value>) {
-        let Some(delta) = delta else {
-            return;
-        };
-
-        for key in ["reasoning_content", "reasoning", "thinking"] {
-            if let Some(text) = delta.get(key).and_then(Value::as_str) {
-                self.thinking(text);
-            }
-        }
-
-        match delta.get("content") {
-            Some(Value::String(text)) => self.delta(text),
-            Some(Value::Array(parts)) => {
-                for part in parts {
-                    if part.get("type").and_then(Value::as_str) != Some("text") {
-                        continue;
-                    }
-
-                    if let Some(text) = part.get("text").and_then(Value::as_str) {
-                        self.delta(text);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-
-    fn error_message(value: &Value, fallback: &str) -> String {
-        value
-            .get("error")
-            .and_then(|error| {
-                error
-                    .as_str()
-                    .or_else(|| error.get("message").and_then(Value::as_str))
-            })
-            .or_else(|| value.get("message").and_then(Value::as_str))
-            .unwrap_or(fallback)
-            .to_string()
     }
 
     pub fn handle_payload(&mut self, event_name: &str, data: &str) -> Result<(), String> {
@@ -181,6 +151,10 @@ impl<'a> Parser<'a> {
             Ok(value) => value,
             Err(_) => return Ok(()),
         };
+        let kind = value
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or(event_name);
 
         if let Some(error) = value.get("error").filter(|item| !item.is_null()) {
             let message = error
@@ -197,187 +171,90 @@ impl<'a> Parser<'a> {
         }
 
         match self.protocol {
-            ApiProtocol::OpenAiChatCompletions => {
-                if let Some(usage) = value.get("usage").filter(|item| !item.is_null()) {
-                    self.apply_chat_usage(usage);
-                }
-
-                let choice = value
-                    .get("choices")
-                    .and_then(Value::as_array)
-                    .and_then(|items| items.first());
-                let delta = choice
-                    .and_then(|item| item.get("delta"))
-                    .or_else(|| choice.and_then(|item| item.get("message")));
-                self.handle_chat_delta(delta);
-            }
-            ApiProtocol::OpenAiResponse => {
-                let kind = value
-                    .get("type")
-                    .and_then(Value::as_str)
-                    .unwrap_or(event_name);
-
-                match kind {
-                    "response.completed" | "response.done" => {
-                        if let Some(usage) = value
-                            .get("response")
-                            .and_then(|response| response.get("usage"))
-                            .filter(|item| !item.is_null())
-                        {
-                            self.apply_responses_usage(usage);
-                        }
-                    }
-                    "response.failed" | "error" => {
-                        let response = value
-                            .get("response")
-                            .and_then(|item| item.get("error"))
-                            .and_then(|error| error.get("message"))
-                            .and_then(Value::as_str);
-                        return Err(response.unwrap_or("模型返回错误").to_string());
-                    }
-                    other if other.ends_with(".delta") => {
-                        if let Some(text) = value.get("delta").and_then(Value::as_str) {
-                            if other.contains("reasoning") {
-                                self.thinking(text);
-                            } else if other.contains("output_text") || other.contains("text") {
-                                self.delta(text);
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            ApiProtocol::AnthropicMessages => {
-                let kind = value
-                    .get("type")
-                    .and_then(Value::as_str)
-                    .unwrap_or(event_name);
-
-                match kind {
-                    "message_start" => {
-                        if let Some(usage) = value
-                            .get("message")
-                            .and_then(|message| message.get("usage"))
-                            .filter(|item| !item.is_null())
-                        {
-                            self.apply_anthropic_usage(usage);
-                        }
-                    }
-                    "message_delta" => {
-                        if let Some(usage) = value.get("usage").filter(|item| !item.is_null()) {
-                            self.apply_anthropic_usage(usage);
-                        }
-                    }
-                    "content_block_start" => {
-                        if let Some(block) = value.get("content_block") {
-                            match block.get("type").and_then(Value::as_str) {
-                                Some("thinking") => {
-                                    if let Some(text) =
-                                        block.get("thinking").and_then(Value::as_str)
-                                    {
-                                        self.thinking(text);
-                                    }
-                                }
-                                Some("text") => {
-                                    if let Some(text) = block.get("text").and_then(Value::as_str) {
-                                        self.delta(text);
-                                    }
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                    "content_block_delta" => {
-                        if let Some(delta) = value.get("delta") {
-                            match delta.get("type").and_then(Value::as_str) {
-                                Some("thinking_delta") => {
-                                    if let Some(text) =
-                                        delta.get("thinking").and_then(Value::as_str)
-                                    {
-                                        self.thinking(text);
-                                    }
-                                }
-                                Some("text_delta") => {
-                                    if let Some(text) = delta.get("text").and_then(Value::as_str) {
-                                        self.delta(text);
-                                    }
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                    "error" => return Err(Self::error_message(&value, "模型返回错误")),
-                    _ => {}
-                }
-            }
+            ApiProtocol::OpenAiChatCompletions => chat::payload(self, &value),
+            ApiProtocol::OpenAiResponse => responses::payload(self, &value, kind)?,
+            ApiProtocol::AnthropicMessages => anthropic::payload(self, &value, kind)?,
         }
 
         Ok(())
     }
 
     pub fn apply_full(&mut self, value: &Value) {
+        if value.get("error").filter(|item| !item.is_null()).is_some() {
+            return;
+        }
+
         match self.protocol {
-            ApiProtocol::OpenAiChatCompletions => {
-                if let Some(usage) = value.get("usage").filter(|item| !item.is_null()) {
-                    self.apply_chat_usage(usage);
-                }
+            ApiProtocol::OpenAiChatCompletions => chat::full(self, value),
+            ApiProtocol::OpenAiResponse => responses::full(self, value),
+            ApiProtocol::AnthropicMessages => anthropic::full(self, value),
+        }
+    }
 
-                let message = value
-                    .get("choices")
-                    .and_then(Value::as_array)
-                    .and_then(|items| items.first())
-                    .and_then(|choice| choice.get("message"));
-                self.handle_chat_delta(message);
+    pub(super) fn start_tool(&mut self, key: &str, id: Option<&str>, name: Option<&str>) {
+        let index = match self.tool_calls.iter().position(|item| item.key == key) {
+            Some(index) => index,
+            None => {
+                self.tool_calls.push(ToolAccum {
+                    key: key.to_string(),
+                    id: String::new(),
+                    name: String::new(),
+                    arguments: String::new(),
+                });
+                self.tool_calls.len() - 1
             }
-            ApiProtocol::OpenAiResponse => {
-                if let Some(usage) = value.get("usage").filter(|item| !item.is_null()) {
-                    self.apply_responses_usage(usage);
-                }
+        };
+        let item = &mut self.tool_calls[index];
 
-                let output = value.get("output").and_then(Value::as_array);
+        if let Some(id) = id.filter(|value| !value.is_empty()) {
+            item.id = id.to_string();
+        }
 
-                for item in output.into_iter().flatten() {
-                    let content = item.get("content").and_then(Value::as_array);
+        if let Some(name) = name.filter(|value| !value.is_empty()) {
+            item.name = name.to_string();
+        }
+    }
 
-                    for part in content.into_iter().flatten() {
-                        if item.get("type").and_then(Value::as_str) == Some("reasoning") {
-                            if let Some(text) = part.get("text").and_then(Value::as_str) {
-                                self.thinking(text);
-                            }
-                        } else if matches!(
-                            part.get("type").and_then(Value::as_str),
-                            Some("output_text") | Some("text")
-                        ) {
-                            if let Some(text) = part.get("text").and_then(Value::as_str) {
-                                self.delta(text);
-                            }
-                        }
-                    }
-                }
-            }
-            ApiProtocol::AnthropicMessages => {
-                if let Some(usage) = value.get("usage").filter(|item| !item.is_null()) {
-                    self.apply_anthropic_usage(usage);
-                }
+    pub(super) fn append_tool_args(&mut self, key: &str, fragment: &str) {
+        if fragment.is_empty() {
+            return;
+        }
 
-                let content = value.get("content").and_then(Value::as_array);
+        if !self.tool_calls.iter().any(|item| item.key == key) {
+            self.start_tool(key, None, None);
+        }
 
-                for part in content.into_iter().flatten() {
-                    match part.get("type").and_then(Value::as_str) {
-                        Some("thinking") => {
-                            if let Some(text) = part.get("thinking").and_then(Value::as_str) {
-                                self.thinking(text);
-                            }
-                        }
-                        Some("text") => {
-                            if let Some(text) = part.get("text").and_then(Value::as_str) {
-                                self.delta(text);
-                            }
-                        }
-                        _ => {}
-                    }
-                }
+        if let Some(item) = self.tool_calls.iter_mut().find(|item| item.key == key) {
+            item.arguments.push_str(fragment);
+        }
+    }
+
+    pub(super) fn set_tool_args(&mut self, key: &str, arguments: &str) {
+        if let Some(item) = self.tool_calls.iter_mut().find(|item| item.key == key) {
+            if item.arguments.is_empty() {
+                item.arguments = arguments.to_string();
             }
         }
+    }
+
+    pub fn take_tool_calls(&mut self) -> Vec<ToolCall> {
+        self.tool_calls
+            .drain(..)
+            .enumerate()
+            .filter(|(_, item)| !item.name.trim().is_empty())
+            .map(|(index, item)| ToolCall {
+                id: if item.id.is_empty() {
+                    format!("call-{}", index + 1)
+                } else {
+                    item.id
+                },
+                name: item.name,
+                arguments: if item.arguments.trim().is_empty() {
+                    "{}".to_string()
+                } else {
+                    item.arguments
+                },
+            })
+            .collect()
     }
 }

@@ -70,7 +70,7 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
                 setMenu({ x: event.clientX, y: event.clientY, session });
               }}
             >
-              <span class="min-w-0 flex-1 truncate">{session.title || "新对话"}</span>
+              <span class="min-w-0 flex-1 truncate">{session.title || "新会话"}</span>
               <Show when={agentStore.isSending(session.id)}>
                 <span
                   class="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary"

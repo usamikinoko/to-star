@@ -81,7 +81,9 @@ export const sendMessage = async (
       return;
     }
 
-    if (payload.type === "thinking") {
+    if (payload.type === "step" && payload.step) {
+      handlers.onStep?.(payload.step);
+    } else if (payload.type === "thinking") {
       handlers.onThinking(payload.text);
     } else if (payload.type === "delta") {
       handlers.onDelta(payload.text);

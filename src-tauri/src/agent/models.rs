@@ -2,6 +2,24 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AgentToolMeta {
+    pub name: String,
+    pub label: String,
+    pub args: serde_json::Value,
+}
+
+impl Default for AgentToolMeta {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            label: String::new(),
+            args: serde_json::Value::Null,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AgentStep {
     pub id: String,
     pub kind: String,
@@ -11,6 +29,8 @@ pub struct AgentStep {
     pub started_at: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool: Option<AgentToolMeta>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -101,4 +121,14 @@ pub struct AgentStreamEvent {
     pub kind: String,
     pub session_id: String,
     pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step: Option<AgentStep>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolCall {
+    pub id: String,
+    pub name: String,
+    pub arguments: String,
 }

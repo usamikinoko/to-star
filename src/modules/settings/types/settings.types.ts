@@ -5,6 +5,7 @@ export type SettingsSectionId =
   | "appearance"
   | "shortcuts"
   | "providers"
+  | "extensions"
   | "about";
 
 export type SettingsNavIcon = Component<JSX.SvgSVGAttributes<SVGSVGElement>>;

@@ -1,8 +1,31 @@
-use crate::agent::models::AgentMessage;
+use crate::agent::models::{AgentMessage, ToolCall};
 
+#[derive(Debug, Clone)]
 pub struct ChatMessage {
     pub role: String,
     pub content: String,
+    pub tool_calls: Vec<ToolCall>,
+    pub tool_call_id: Option<String>,
+}
+
+impl ChatMessage {
+    pub fn text(role: &str, content: impl Into<String>) -> Self {
+        Self {
+            role: role.to_string(),
+            content: content.into(),
+            tool_calls: Vec::new(),
+            tool_call_id: None,
+        }
+    }
+
+    pub fn tool_result(tool_call_id: &str, content: impl Into<String>) -> Self {
+        Self {
+            role: "tool".to_string(),
+            content: content.into(),
+            tool_calls: Vec::new(),
+            tool_call_id: Some(tool_call_id.to_string()),
+        }
+    }
 }
 
 const SUMMARY_PREFIX: &str = "[较早对话的摘要]";
@@ -29,10 +52,7 @@ pub fn window_messages(messages: &[AgentMessage]) -> Vec<ChatMessage> {
     if messages.len() <= MIN_RECENT {
         return messages
             .iter()
-            .map(|message| ChatMessage {
-                role: message.role.clone(),
-                content: message.text.clone(),
-            })
+            .map(|message| ChatMessage::text(&message.role, &message.text))
             .collect();
     }
 
@@ -54,10 +74,7 @@ pub fn window_messages(messages: &[AgentMessage]) -> Vec<ChatMessage> {
     if split == 0 {
         return messages
             .iter()
-            .map(|message| ChatMessage {
-                role: message.role.clone(),
-                content: message.text.clone(),
-            })
+            .map(|message| ChatMessage::text(&message.role, &message.text))
             .collect();
     }
 
@@ -88,10 +105,7 @@ pub fn window_messages(messages: &[AgentMessage]) -> Vec<ChatMessage> {
 
     let mut recent: Vec<ChatMessage> = messages[split..]
         .iter()
-        .map(|message| ChatMessage {
-            role: message.role.clone(),
-            content: message.text.clone(),
-        })
+        .map(|message| ChatMessage::text(&message.role, &message.text))
         .collect();
 
     if lines.is_empty() {
@@ -100,10 +114,7 @@ pub fn window_messages(messages: &[AgentMessage]) -> Vec<ChatMessage> {
 
     lines.reverse();
     let summary = format!("{}\n{}", SUMMARY_PREFIX, lines.join("\n"));
-    let mut result = vec![ChatMessage {
-        role: "user".to_string(),
-        content: summary,
-    }];
+    let mut result = vec![ChatMessage::text("user", summary)];
     result.append(&mut recent);
     result
 }

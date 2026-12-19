@@ -2,6 +2,7 @@ import {
   InfoIcon,
   KeyboardIcon,
   PaletteIcon,
+  PuzzleIcon,
   ServerIcon,
   SlidersHorizontalIcon,
 } from "@/shared/ui/icons/SettingsIcons";
@@ -12,5 +13,6 @@ export const SETTINGS_NAVIGATION_ITEMS: SettingsNavItem[] = [
   { id: "appearance", label: "外观", icon: PaletteIcon },
   { id: "shortcuts", label: "快捷键", icon: KeyboardIcon },
   { id: "providers", label: "提供商", icon: ServerIcon },
+  { id: "extensions", label: "拓展", icon: PuzzleIcon },
   { id: "about", label: "关于", icon: InfoIcon },
 ];

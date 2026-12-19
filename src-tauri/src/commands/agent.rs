@@ -1,16 +1,19 @@
-use crate::agent::memory::window_messages;
+use crate::agent::memory::{ChatMessage, window_messages};
 use crate::agent::models::{
-    AgentMessage, AgentSession, AgentSessionSummary, SendMessageRequest, SendMessageResult,
+    AgentMessage, AgentSession, AgentSessionSummary, AgentStep, AgentStreamEvent,
+    SendMessageRequest, SendMessageResult,
 };
-use crate::agent::protocol::{self, StreamOutcome};
+use crate::agent::protocol;
 use crate::agent::recorder::{Recorder, now_ms};
 use crate::agent::state::GenerationState;
 use crate::agent::store;
+use crate::agent::tools;
 use crate::storage::models::{ModelConfig, ProviderConfig};
 use crate::storage::repository::{StoreState, with_store_read};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 const TITLE_LIMIT: usize = 40;
+const MAX_TOOL_ROUNDS: usize = 12;
 
 fn title_of(text: &str) -> String {
     text.trim()
@@ -52,6 +55,16 @@ fn failure(error: String) -> SendMessageResult {
     }
 }
 
+fn emit_step(app: &AppHandle, session_id: &str, step: AgentStep) {
+    let payload = AgentStreamEvent {
+        kind: "step".to_string(),
+        session_id: session_id.to_string(),
+        text: String::new(),
+        step: Some(step),
+    };
+    let _ = app.emit("agent-event", payload);
+}
+
 fn record_failure(
     app: &AppHandle,
     session_id: &str,
@@ -91,8 +104,95 @@ fn persist_assistant(app: &AppHandle, session_id: &str, assistant: &AgentMessage
     let _ = store::save_session(app, &session);
 }
 
-fn outcome_error(outcome: &StreamOutcome) -> String {
-    outcome.error.clone().unwrap_or_default()
+async fn run_turns(
+    app: &AppHandle,
+    session_id: &str,
+    workspace: &str,
+    provider: &ProviderConfig,
+    model: &ModelConfig,
+    thinking_level: &str,
+    mut conversation: Vec<ChatMessage>,
+    stop: &mut tokio::sync::watch::Receiver<bool>,
+    recorder: &mut Recorder,
+) -> (bool, Option<String>) {
+    let mut stopped = false;
+    let mut error: Option<String> = None;
+
+    for round in 0..MAX_TOOL_ROUNDS {
+        recorder.reset_round();
+        let outcome = protocol::stream_chat(
+            app,
+            session_id,
+            provider,
+            model,
+            thinking_level,
+            &conversation,
+            stop.clone(),
+            recorder,
+        )
+        .await;
+
+        if outcome.stopped {
+            stopped = true;
+            break;
+        }
+
+        if let Some(message) = outcome.error.clone() {
+            error = Some(message);
+            break;
+        }
+
+        if outcome.tool_calls.is_empty() {
+            break;
+        }
+
+        if round + 1 >= MAX_TOOL_ROUNDS {
+            error = Some("工具调用轮次超过上限".to_string());
+            break;
+        }
+
+        conversation.push(ChatMessage {
+            role: "assistant".to_string(),
+            content: recorder.tail_round_text(),
+            tool_calls: outcome.tool_calls.clone(),
+            tool_call_id: None,
+        });
+
+        for call in outcome.tool_calls {
+            if *stop.borrow() {
+                stopped = true;
+                break;
+            }
+
+            let args = tools::call_arguments(&call);
+            let label = tools::label_of(&call.name);
+            let step = recorder.tool_started(&call.name, &label, &args);
+            emit_step(app, session_id, step.clone());
+
+            let (ok, output) = tools::execute(&call, workspace, stop).await;
+            if let Some(snapshot) = recorder.tool_finished(&step.id, ok, &output) {
+                emit_step(app, session_id, snapshot);
+            }
+
+            let content = if ok {
+                output
+            } else {
+                format!("工具执行失败：{output}")
+            };
+            conversation.push(ChatMessage::tool_result(&call.id, content));
+
+            if *stop.borrow() {
+                stopped = true;
+                break;
+            }
+        }
+
+        if stopped {
+            break;
+        }
+    }
+
+    (stopped, error)
 }
 
 #[tauri::command]
@@ -152,7 +252,7 @@ pub async fn send_message(
     };
 
     let mut session = store::get_session(&app, &request.session_id)?;
-    let stop = match generation.start(&request.session_id) {
+    let mut stop = match generation.start(&request.session_id) {
         Ok(stop) => stop,
         Err(error) => return Ok(failure(error)),
     };
@@ -182,20 +282,26 @@ pub async fn send_message(
 
     let messages = window_messages(&session.messages);
     let mut recorder = Recorder::new(&model.id);
-    let outcome = protocol::stream_chat(
+    let (stopped, error) = run_turns(
         &app,
         &request.session_id,
+        &session.workspace,
         &provider,
         &model,
         &request.thinking_level,
-        &messages,
-        stop,
+        messages,
+        &mut stop,
         &mut recorder,
     )
     .await;
     generation.finish(&request.session_id);
 
-    let error = outcome_error(&outcome);
-    let result = record_failure(&app, &request.session_id, &error, outcome.stopped, recorder);
+    let result = record_failure(
+        &app,
+        &request.session_id,
+        &error.unwrap_or_default(),
+        stopped,
+        recorder,
+    );
     Ok(result)
 }

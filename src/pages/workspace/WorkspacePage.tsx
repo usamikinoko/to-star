@@ -133,7 +133,7 @@ export const WorkspacePage = () => {
   const handleRequestDelete = async (session: AgentSessionSummary) => {
     const confirmed = await askConfirm({
       title: "删除对话",
-      message: `「${session.title || "新对话"}」的对话记录与会话目录会被一并删除，不可恢复。`,
+      message: `「${session.title || "新会话"}」的对话记录与会话目录会被一并删除，不可恢复。`,
       confirmText: "删除",
       danger: true,
     });
@@ -146,7 +146,7 @@ export const WorkspacePage = () => {
 
     try {
       const remaining = await agentStore.deleteSession(session.id);
-      notifyInfo(`已删除对话「${session.title || "新对话"}」`);
+      notifyInfo(`已删除对话「${session.title || "新会话"}」`);
 
       if (wasActive) {
         const next = remaining[0];
@@ -197,7 +197,7 @@ export const WorkspacePage = () => {
         <header class="flex h-11 shrink-0 items-center border-b border-border">
           <div class="mx-auto flex h-full w-full max-w-[980px] items-center justify-between gap-3 px-6">
             <span class="min-w-0 truncate text-[13px] font-medium text-foreground">
-              {activeSession()?.title || activeSummary()?.title || "新对话"}
+              {activeSession()?.title || activeSummary()?.title || "新会话"}
             </span>
             <span class="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">
               {status()}

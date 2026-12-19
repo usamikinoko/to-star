@@ -90,3 +90,15 @@
   "10:43":
     type: fix
     description: 过滤空思考链并拆分流式解析模块
+  "11:28":
+    type: feat
+    description: 新增思考链、Token 用量与拓展设置
+  "11:36":
+    type: feat
+    description: 新增 @ 引用输入与多标签页系统
+  "11:44":
+    type: feat
+    description: 接入本地 pwsh 与沙盒文件工具
+  "11:52":
+    type: fix
+    description: 修正工具调用用量累计与路径校验

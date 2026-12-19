@@ -1,5 +1,5 @@
 import { Button } from "@/shared/ui/button";
-import { SendIcon } from "@/shared/ui/icons/AppIcons";
+import { ArrowUpIcon } from "@/shared/ui/icons/AppIcons";
 import { StopIcon } from "@/shared/ui/icons/AgentIcons";
 import type { PromptConfigController } from "../hooks/usePromptConfig";
 import { PromptModelSelector } from "./PromptModelSelector";
@@ -47,7 +47,7 @@ export const PromptConfigBar = (props: PromptConfigBarProps) => (
         disabled={!props.canSubmit}
         onClick={props.onSubmit}
       >
-        <SendIcon class="h-3.5 w-3.5" />
+        <ArrowUpIcon class="h-4 w-4" />
       </Button>
     )}
   </div>

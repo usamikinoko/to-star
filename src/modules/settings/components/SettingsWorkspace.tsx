@@ -1,4 +1,5 @@
 import { createSignal, Match, Switch } from "solid-js";
+import { ExtensionsSettings } from "@/modules/extensions/components/ExtensionsSettings";
 import { ProvidersSettings } from "@/modules/providers/components/ProvidersSettings";
 import { ShortcutsSettings } from "../sections/shortcuts/ShortcutsSettings";
 import type { SettingsSectionId } from "../types/settings.types";
@@ -22,7 +23,16 @@ export const SettingsWorkspace = () => {
             <Match when={activeSection() === "providers"}>
               <ProvidersSettings />
             </Match>
-            <Match when={activeSection() !== "shortcuts" && activeSection() !== "providers"}>
+            <Match when={activeSection() === "extensions"}>
+              <ExtensionsSettings />
+            </Match>
+            <Match
+              when={
+                activeSection() !== "shortcuts" &&
+                activeSection() !== "providers" &&
+                activeSection() !== "extensions"
+              }
+            >
               <div class="h-full w-full" />
             </Match>
           </Switch>

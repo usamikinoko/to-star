@@ -1,11 +1,18 @@
+export type AgentToolMeta = {
+  name: string;
+  label: string;
+  args: Record<string, unknown>;
+};
+
 export type AgentStep = {
   id: string;
-  kind: "think";
+  kind: "think" | "tool";
   title: string;
   detail: string;
   status: "running" | "done" | "aborted" | "error";
   startedAt: number;
   durationMs?: number | null;
+  tool?: AgentToolMeta | null;
 };
 
 export type AgentUsage = {
@@ -55,12 +62,14 @@ export type SendMessageRequest = SendPromptConfig & {
 export type AgentStreamHandlers = {
   onThinking: (text: string) => void;
   onDelta: (text: string) => void;
+  onStep?: (step: AgentStep) => void;
 };
 
 export type AgentStreamEvent = {
-  type: "delta" | "thinking";
+  type: "delta" | "thinking" | "step";
   sessionId: string;
   text: string;
+  step?: AgentStep | null;
 };
 
 export type SendMessageResult = {

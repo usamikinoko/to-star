@@ -7,12 +7,13 @@ import type {
   AgentMessage,
   AgentSession,
   AgentSessionSummary,
+  AgentStep,
   SendPromptConfig,
 } from "../types/agent.types";
 
 export type LiveTurn = {
   text: string;
-  thinking: string;
+  steps: AgentStep[];
   startedAt: number;
 };
 
@@ -48,6 +49,28 @@ const clearLive = (id: string) => {
     delete next[id];
     return next;
   });
+};
+
+const toStep = (patch: Partial<AgentStep> & Pick<AgentStep, "id" | "kind">) => ({
+  title: patch.kind === "tool" ? patch.title || "工具调用" : "思考",
+  detail: patch.detail ?? "",
+  status: patch.status ?? "running",
+  startedAt: patch.startedAt ?? Date.now(),
+  ...patch,
+}) as AgentStep;
+
+let liveSeq = 0;
+
+const liveThinkStep = (): AgentStep => {
+  liveSeq += 1;
+  return {
+    id: `live-think-${liveSeq}`,
+    kind: "think",
+    title: "思考",
+    detail: "",
+    status: "running",
+    startedAt: Date.now(),
+  };
 };
 
 const refreshSessions = async () => {
@@ -105,7 +128,7 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
 
   const title = titleOf(body);
   const startedAt = Date.now();
-  setLiveMap((previous) => ({ ...previous, [id]: { text: "", thinking: "", startedAt } }));
+  setLiveMap((previous) => ({ ...previous, [id]: { text: "", steps: [], startedAt } }));
   setFailures((previous) => ({ ...previous, [id]: null }));
   setSessions((previous) =>
     previous.map((item) =>
@@ -130,8 +153,47 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
     const result = await agentApi.sendMessage(
       { sessionId: id, text: body, ...config },
       {
-        onThinking: (delta) => patchLive(id, (current) => ({ ...current, thinking: current.thinking + delta })),
-        onDelta: (delta) => patchLive(id, (current) => ({ ...current, text: current.text + delta })),
+        onStep: (step) =>
+          patchLive(id, (current) => {
+            const closed = current.steps.map((item) =>
+              item.kind === "think" && item.status === "running"
+                ? { ...item, status: "done" as const, durationMs: Date.now() - item.startedAt }
+                : item,
+            );
+            const index = closed.findIndex((item) => item.id === step.id);
+
+            if (index < 0) {
+              return { ...current, steps: [...closed, toStep(step)] };
+            }
+
+            const steps = [...closed];
+            steps[index] = toStep(step);
+            return { ...current, steps };
+          }),
+        onThinking: (delta) =>
+          patchLive(id, (current) => {
+            const steps = [...current.steps];
+            const last = steps[steps.length - 1];
+            const base = last?.kind === "think" && last.status === "running" ? last : liveThinkStep();
+            const next = { ...base, detail: base.detail + delta };
+
+            if (base === last) {
+              steps[steps.length - 1] = next;
+            } else {
+              steps.push(next);
+            }
+
+            return { ...current, steps };
+          }),
+        onDelta: (delta) =>
+          patchLive(id, (current) => {
+            const steps = current.steps.map((step) =>
+              step.kind === "think" && step.status === "running"
+                ? { ...step, status: "done" as const, durationMs: Date.now() - step.startedAt }
+                : step,
+            );
+            return { ...current, text: current.text + delta, steps };
+          }),
       },
     );
     clearLive(id);

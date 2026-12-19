@@ -2,6 +2,7 @@ mod parser;
 mod request;
 
 use crate::agent::memory::ChatMessage;
+use crate::agent::models::ToolCall;
 use crate::agent::recorder::Recorder;
 use crate::storage::models::{ModelConfig, ProviderConfig};
 use futures_util::StreamExt;
@@ -15,6 +16,7 @@ use tokio::sync::watch;
 pub struct StreamOutcome {
     pub stopped: bool,
     pub error: Option<String>,
+    pub tool_calls: Vec<ToolCall>,
 }
 
 fn dispatch(
@@ -89,6 +91,7 @@ pub async fn stream_chat(
             return StreamOutcome {
                 stopped: false,
                 error: Some(error),
+                tool_calls: Vec::new(),
             };
         }
     };
@@ -107,21 +110,37 @@ pub async fn stream_chat(
                 return StreamOutcome {
                     stopped: false,
                     error: Some(format!("读取响应失败：{error}")),
+                    tool_calls: Vec::new(),
                 };
             }
         };
 
         return match serde_json::from_str::<Value>(&raw) {
             Ok(value) => {
+                if let Some(error) = value.get("error").filter(|item| !item.is_null()) {
+                    let message = error
+                        .get("message")
+                        .and_then(Value::as_str)
+                        .unwrap_or("模型返回错误")
+                        .to_string();
+                    return StreamOutcome {
+                        stopped: false,
+                        error: Some(message),
+                        tool_calls: Vec::new(),
+                    };
+                }
+
                 parser.apply_full(&value);
                 StreamOutcome {
                     stopped: false,
                     error: None,
+                    tool_calls: parser.take_tool_calls(),
                 }
             }
             Err(error) => StreamOutcome {
                 stopped: false,
                 error: Some(format!("响应解析失败：{error}")),
+                tool_calls: Vec::new(),
             },
         };
     }
@@ -201,5 +220,15 @@ pub async fn stream_chat(
         }
     }
 
-    StreamOutcome { stopped, error }
+    let tool_calls = if stopped || error.is_some() {
+        Vec::new()
+    } else {
+        parser.take_tool_calls()
+    };
+
+    StreamOutcome {
+        stopped,
+        error,
+        tool_calls,
+    }
 }

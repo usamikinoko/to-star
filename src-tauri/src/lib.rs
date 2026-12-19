@@ -1,17 +1,20 @@
 mod agent;
 mod commands;
+mod extensions;
 mod logging;
 mod providers;
 mod shortcuts;
 mod storage;
 
 use agent::state::GenerationState;
+use commands::extensions::ExtensionState;
 use storage::repository::StoreState;
 
 pub fn run() {
     tauri::Builder::default()
         .manage(StoreState::default())
         .manage(GenerationState::default())
+        .manage(ExtensionState::default())
         .invoke_handler(tauri::generate_handler![
             commands::shortcuts::get_shortcut_bindings,
             commands::shortcuts::save_shortcut_bindings,
@@ -31,6 +34,9 @@ pub fn run() {
             commands::agent::reveal_session,
             commands::agent::stop_generation,
             commands::agent::send_message,
+            commands::extensions::list_extensions,
+            commands::extensions::save_extension,
+            commands::extensions::delete_extension,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

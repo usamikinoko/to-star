@@ -34,7 +34,8 @@ pub fn thinking_levels_for_model(protocol: ApiProtocol, model_id: &str) -> Vec<S
                 || id.starts_with("o3")
                 || id.starts_with("o4")
                 || id.contains("codex")
-                || id.contains("reasoning");
+                || id.contains("reasoning")
+                || id.contains("deepseek");
 
             if reasoning {
                 return reasoning_levels(false);

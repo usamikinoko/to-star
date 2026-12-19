@@ -35,6 +35,7 @@ export const getThinkingLevelsForModel = (protocol: ApiProtocol, modelId: string
     id.startsWith("o4") ||
     id.includes("codex") ||
     id.includes("reasoning") ||
+    id.includes("deepseek") ||
     id.includes("gemini-2.5") ||
     id.includes("gemini-3");
 

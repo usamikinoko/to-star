@@ -1,5 +1,6 @@
 use crate::agent::memory::ChatMessage;
 use crate::agent::system::SYSTEM_PROMPT;
+use crate::agent::tools::definitions;
 use crate::providers::capabilities::thinking_levels_for_model;
 use crate::providers::validation::validate_base_url;
 use crate::storage::models::{ApiProtocol, ModelConfig, ProviderConfig};
@@ -38,11 +39,177 @@ fn apply_auth(request: RequestBuilder, protocol: ApiProtocol, api_key: &str) -> 
     }
 }
 
+fn chat_tools() -> Vec<Value> {
+    definitions()
+        .into_iter()
+        .map(|item| {
+            json!({
+                "type": "function",
+                "function": {
+                    "name": item.name,
+                    "description": item.description,
+                    "parameters": item.parameters
+                }
+            })
+        })
+        .collect()
+}
+
+fn response_tools() -> Vec<Value> {
+    definitions()
+        .into_iter()
+        .map(|item| {
+            json!({
+                "type": "function",
+                "name": item.name,
+                "description": item.description,
+                "parameters": item.parameters
+            })
+        })
+        .collect()
+}
+
+fn anthropic_tools() -> Vec<Value> {
+    definitions()
+        .into_iter()
+        .map(|item| {
+            json!({
+                "name": item.name,
+                "description": item.description,
+                "input_schema": item.parameters
+            })
+        })
+        .collect()
+}
+
 fn chat_messages(messages: &[ChatMessage]) -> Vec<Value> {
     messages
         .iter()
-        .map(|message| json!({ "role": message.role, "content": message.content }))
+        .map(|message| {
+            let mut item = json!({ "role": message.role, "content": message.content });
+
+            if let Some(call_id) = message.tool_call_id.as_deref() {
+                item["tool_call_id"] = json!(call_id);
+            }
+
+            if !message.tool_calls.is_empty() {
+                let calls: Vec<Value> = message
+                    .tool_calls
+                    .iter()
+                    .map(|call| {
+                        json!({
+                            "id": call.id,
+                            "type": "function",
+                            "function": { "name": call.name, "arguments": call.arguments }
+                        })
+                    })
+                    .collect();
+                item["tool_calls"] = json!(calls);
+            }
+
+            item
+        })
         .collect()
+}
+
+fn response_input(messages: &[ChatMessage]) -> Vec<Value> {
+    let mut items = Vec::new();
+
+    for message in messages {
+        if message.role == "tool" {
+            items.push(json!({
+                "type": "function_call_output",
+                "call_id": message.tool_call_id.clone().unwrap_or_default(),
+                "output": message.content
+            }));
+            continue;
+        }
+
+        if !message.tool_calls.is_empty() {
+            if !message.content.trim().is_empty() {
+                items.push(json!({ "role": "assistant", "content": message.content }));
+            }
+
+            for call in &message.tool_calls {
+                items.push(json!({
+                    "type": "function_call",
+                    "call_id": call.id,
+                    "name": call.name,
+                    "arguments": call.arguments
+                }));
+            }
+
+            continue;
+        }
+
+        items.push(json!({ "role": message.role, "content": message.content }));
+    }
+
+    items
+}
+
+fn anthropic_messages(messages: &[ChatMessage]) -> Vec<Value> {
+    let mut items: Vec<Value> = Vec::new();
+
+    for message in messages {
+        if message.role == "tool" {
+            let result = json!({
+                "type": "tool_result",
+                "tool_use_id": message.tool_call_id.clone().unwrap_or_default(),
+                "content": message.content
+            });
+            let merge = items
+                .last()
+                .and_then(|item| item.get("role"))
+                .and_then(Value::as_str)
+                == Some("user")
+                && items
+                    .last()
+                    .and_then(|item| item.get("content"))
+                    .map(Value::is_array)
+                    .unwrap_or(false);
+
+            if merge {
+                if let Some(last) = items.last_mut() {
+                    if let Some(content) = last.get_mut("content").and_then(Value::as_array_mut) {
+                        content.push(result);
+                    }
+                }
+            } else {
+                items.push(json!({ "role": "user", "content": [result] }));
+            }
+
+            continue;
+        }
+
+        if !message.tool_calls.is_empty() {
+            let mut blocks = Vec::new();
+
+            if !message.content.trim().is_empty() {
+                blocks.push(json!({ "type": "text", "text": message.content }));
+            }
+
+            for call in &message.tool_calls {
+                let input = serde_json::from_str::<Value>(&call.arguments)
+                    .ok()
+                    .filter(Value::is_object)
+                    .unwrap_or_else(|| json!({}));
+                blocks.push(json!({
+                    "type": "tool_use",
+                    "id": call.id,
+                    "name": call.name,
+                    "input": input
+                }));
+            }
+
+            items.push(json!({ "role": "assistant", "content": blocks }));
+            continue;
+        }
+
+        items.push(json!({ "role": message.role, "content": message.content }));
+    }
+
+    items
 }
 
 fn build_body(
@@ -62,6 +229,7 @@ fn build_body(
             let mut body = json!({
                 "model": model.id,
                 "messages": items,
+                "tools": chat_tools(),
                 "stream": true,
                 "stream_options": { "include_usage": true }
             });
@@ -76,7 +244,8 @@ fn build_body(
             let mut body = json!({
                 "model": model.id,
                 "instructions": SYSTEM_PROMPT,
-                "input": chat_messages(messages),
+                "input": response_input(messages),
+                "tools": response_tools(),
                 "stream": true
             });
 
@@ -95,7 +264,8 @@ fn build_body(
             let mut body = json!({
                 "model": model.id,
                 "system": SYSTEM_PROMPT,
-                "messages": chat_messages(messages),
+                "messages": anthropic_messages(messages),
+                "tools": anthropic_tools(),
                 "stream": true,
                 "max_tokens": max_tokens
             });

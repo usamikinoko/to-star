@@ -1,5 +1,7 @@
-use crate::agent::models::{AgentMessage, AgentStep, AgentUsage};
+use crate::agent::models::{AgentMessage, AgentStep, AgentToolMeta, AgentUsage};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+const DETAIL_LIMIT: usize = 4_000;
 
 pub fn now_ms() -> u64 {
     SystemTime::now()
@@ -8,40 +10,95 @@ pub fn now_ms() -> u64 {
         .unwrap_or_default()
 }
 
+pub fn clip_detail(text: &str) -> String {
+    if text.chars().count() <= DETAIL_LIMIT {
+        return text.to_string();
+    }
+
+    let mut clipped: String = text.chars().take(DETAIL_LIMIT).collect();
+    clipped.push_str("\n…（已截断）");
+    clipped
+}
+
 pub struct Recorder {
     started_at: u64,
     text: String,
+    round_text: String,
     steps: Vec<AgentStep>,
     think_open: bool,
     think_started_at: u64,
     thinking_ms: u64,
+    think_seq: usize,
+    tool_seq: usize,
     usage: AgentUsage,
+    round_usage: AgentUsage,
     model: String,
 }
 
 impl Recorder {
     pub fn new(model: &str) -> Self {
+        Self {
+            started_at: now_ms(),
+            text: String::new(),
+            round_text: String::new(),
+            steps: Vec::new(),
+            think_open: false,
+            think_started_at: 0,
+            thinking_ms: 0,
+            think_seq: 0,
+            tool_seq: 0,
+            usage: AgentUsage::default(),
+            round_usage: AgentUsage::default(),
+            model: model.to_string(),
+        }
+    }
+
+    fn flush_round_usage(&mut self) {
+        self.usage.input = self.usage.input.saturating_add(self.round_usage.input);
+        self.usage.output = self.usage.output.saturating_add(self.round_usage.output);
+        self.usage.cache_read = self
+            .usage
+            .cache_read
+            .saturating_add(self.round_usage.cache_read);
+        self.usage.cache_write = self
+            .usage
+            .cache_write
+            .saturating_add(self.round_usage.cache_write);
+        self.usage.reasoning = self
+            .usage
+            .reasoning
+            .saturating_add(self.round_usage.reasoning);
+        self.round_usage = AgentUsage::default();
+    }
+
+    pub fn reset_round(&mut self) {
+        self.flush_round_usage();
+        self.round_text.clear();
+    }
+
+    pub fn tail_round_text(&self) -> String {
+        self.round_text.clone()
+    }
+
+    fn open_think(&mut self) {
+        if self.think_open {
+            return;
+        }
+
+        self.think_seq += 1;
         let started_at = now_ms();
-        let steps = vec![AgentStep {
-            id: "think-1".to_string(),
+        self.think_open = true;
+        self.think_started_at = started_at;
+        self.steps.push(AgentStep {
+            id: format!("think-{}", self.think_seq),
             kind: "think".to_string(),
             title: "思考".to_string(),
             detail: String::new(),
             status: "running".to_string(),
             started_at,
             duration_ms: None,
-        }];
-
-        Self {
-            started_at,
-            text: String::new(),
-            steps,
-            think_open: true,
-            think_started_at: started_at,
-            thinking_ms: 0,
-            usage: AgentUsage::default(),
-            model: model.to_string(),
-        }
+            tool: None,
+        });
     }
 
     fn close_think(&mut self, status: &str) {
@@ -53,13 +110,14 @@ impl Recorder {
         let duration = now_ms().saturating_sub(self.think_started_at);
         self.thinking_ms += duration;
 
-        if let Some(step) = self.steps.first_mut() {
+        if let Some(step) = self
+            .steps
+            .iter_mut()
+            .rev()
+            .find(|step| step.kind == "think" && step.status == "running")
+        {
             step.status = status.to_string();
             step.duration_ms = Some(duration);
-
-            if step.detail.trim().is_empty() && status == "aborted" {
-                step.detail = "本轮提前结束，没有拿到结果".to_string();
-            }
         }
     }
 
@@ -68,7 +126,14 @@ impl Recorder {
             return;
         }
 
-        if let Some(step) = self.steps.first_mut() {
+        self.open_think();
+
+        if let Some(step) = self
+            .steps
+            .iter_mut()
+            .rev()
+            .find(|step| step.kind == "think")
+        {
             step.detail.push_str(delta);
         }
     }
@@ -78,31 +143,62 @@ impl Recorder {
             return;
         }
 
-        if self.think_open {
-            self.close_think("done");
-        }
-
+        self.close_think("done");
         self.text.push_str(delta);
+        self.round_text.push_str(delta);
+    }
+
+    pub fn tool_started(&mut self, name: &str, label: &str, args: &serde_json::Value) -> AgentStep {
+        self.close_think("done");
+        self.tool_seq += 1;
+        let step = AgentStep {
+            id: format!("tool-{}", self.tool_seq),
+            kind: "tool".to_string(),
+            title: label.to_string(),
+            detail: String::new(),
+            status: "running".to_string(),
+            started_at: now_ms(),
+            duration_ms: None,
+            tool: Some(AgentToolMeta {
+                name: name.to_string(),
+                label: label.to_string(),
+                args: args.clone(),
+            }),
+        };
+        self.steps.push(step.clone());
+        step
+    }
+
+    pub fn tool_finished(&mut self, id: &str, ok: bool, detail: &str) -> Option<AgentStep> {
+        let step = self
+            .steps
+            .iter_mut()
+            .find(|step| step.id == id && step.kind == "tool")?;
+        step.status = if ok { "done" } else { "error" }.to_string();
+        step.detail = clip_detail(detail);
+        step.duration_ms = Some(now_ms().saturating_sub(step.started_at));
+        Some(step.clone())
     }
 
     pub fn merge_usage(&mut self, incoming: &AgentUsage) {
-        self.usage.input = self.usage.input.max(incoming.input);
-        self.usage.output = self.usage.output.max(incoming.output);
-        self.usage.cache_read = self.usage.cache_read.max(incoming.cache_read);
-        self.usage.cache_write = self.usage.cache_write.max(incoming.cache_write);
-        self.usage.reasoning = self.usage.reasoning.max(incoming.reasoning);
+        self.round_usage.input = self.round_usage.input.max(incoming.input);
+        self.round_usage.output = self.round_usage.output.max(incoming.output);
+        self.round_usage.cache_read = self.round_usage.cache_read.max(incoming.cache_read);
+        self.round_usage.cache_write = self.round_usage.cache_write.max(incoming.cache_write);
+        self.round_usage.reasoning = self.round_usage.reasoning.max(incoming.reasoning);
     }
 
     pub fn is_empty(&self) -> bool {
-        let has_thinking = self
+        let has_steps = self
             .steps
-            .first()
-            .map(|step| !step.detail.trim().is_empty())
-            .unwrap_or(false);
-        self.text.trim().is_empty() && !has_thinking
+            .iter()
+            .any(|step| step.kind == "tool" || !step.detail.trim().is_empty());
+        self.text.trim().is_empty() && !has_steps
     }
 
     pub fn finish(mut self, stopped: bool, failed: bool) -> AgentMessage {
+        self.flush_round_usage();
+
         if self.think_open {
             let status = if stopped {
                 "aborted"
@@ -113,12 +209,24 @@ impl Recorder {
             };
             self.close_think(status);
         } else if failed {
-            if let Some(step) = self.steps.first_mut() {
+            if let Some(step) = self
+                .steps
+                .iter_mut()
+                .rev()
+                .find(|step| step.status == "running")
+            {
                 step.status = "error".to_string();
             }
-        } else if stopped {
-            if let Some(step) = self.steps.first_mut() {
-                step.status = "aborted".to_string();
+        }
+
+        for step in &mut self.steps {
+            if step.kind == "tool" && step.status == "running" {
+                step.status = if stopped {
+                    "aborted".to_string()
+                } else {
+                    "error".to_string()
+                };
+                step.duration_ms = Some(now_ms().saturating_sub(step.started_at));
             }
         }
 
@@ -128,7 +236,7 @@ impl Recorder {
         let steps: Vec<AgentStep> = self
             .steps
             .into_iter()
-            .filter(|step| !step.detail.trim().is_empty())
+            .filter(|step| step.kind == "tool" || !step.detail.trim().is_empty())
             .collect();
 
         AgentMessage {

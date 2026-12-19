@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { agentStore } from "../state/agentStore";
-import type { AgentStep } from "../types/agent.types";
 import { AgentMarkdown } from "./AgentMarkdown";
 import { AgentMessageItem } from "./AgentMessageItem";
 import { AgentTrace } from "./AgentTrace";
@@ -22,25 +21,7 @@ export const AgentThread = () => {
     return id ? agentStore.live()[id] : undefined;
   });
   const liveStart = createMemo(() => activeLive()?.startedAt ?? null);
-
-  const liveSteps = createMemo<AgentStep[]>(() => {
-    const live = activeLive();
-
-    if (!live?.thinking) {
-      return [];
-    }
-
-    return [
-      {
-        id: "live-think",
-        kind: "think",
-        title: "思考",
-        detail: live.thinking,
-        status: "running",
-        startedAt: live.startedAt,
-      },
-    ];
-  });
+  const liveSteps = createMemo(() => activeLive()?.steps ?? []);
 
   const elapsed = () => {
     const live = activeLive();
@@ -81,7 +62,7 @@ export const AgentThread = () => {
     void activeId();
     void session?.messages.length;
     void live?.text;
-    void live?.thinking;
+    void live?.steps;
 
     if (viewport && stick) {
       viewport.scrollTop = viewport.scrollHeight;
@@ -113,7 +94,7 @@ export const AgentThread = () => {
                 when={live().text}
                 fallback={
                   <p class="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-                    <Show when={liveSteps().length === 0}>正在思考</Show>
+                    <span>{liveSteps().length > 0 ? "正在执行" : "正在思考"}</span>
                     <span class="tabular-nums">{elapsed().toFixed(1)}s</span>
                     <span class="flex gap-0.5" aria-hidden="true">
                       <For each={dots}>
