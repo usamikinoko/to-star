@@ -1,11 +1,11 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { ContextMenu } from "@/shared/ui/context-menu";
 import { PlusIcon } from "@/shared/ui/icons/ActionIcons";
 import { agentStore } from "../state/agentStore";
 import type { AgentSessionSummary } from "../types/agent.types";
 import { formatRelativeTime } from "../utils/format";
-import { SessionContextMenu } from "./SessionContextMenu";
 
 type AgentSidebarProps = {
   activeId: string | null;
@@ -13,6 +13,7 @@ type AgentSidebarProps = {
   onNewTask: () => void;
   onOpenSession: (id: string) => void;
   onReveal: (id: string) => void;
+  onRequestRename: (session: AgentSessionSummary) => void;
   onRequestDelete: (session: AgentSessionSummary) => void;
 };
 
@@ -87,17 +88,22 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
 
       <Show when={menu()}>
         {(current) => (
-          <SessionContextMenu
+          <ContextMenu
             x={current().x}
             y={current().y}
             onClose={() => setMenu(null)}
             items={[
+              {
+                label: "重命名",
+                onSelect: () => props.onRequestRename(current().session),
+              },
               {
                 label: "打开文件夹",
                 onSelect: () => props.onReveal(current().session.id),
               },
               {
                 label: "删除对话",
+                danger: true,
                 onSelect: () => props.onRequestDelete(current().session),
               },
             ]}

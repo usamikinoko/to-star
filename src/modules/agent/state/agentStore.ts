@@ -278,6 +278,18 @@ const revealSession = async (id: string) => {
   logInfo("agent", `打开会话目录：${id}`);
 };
 
+const renameSession = async (id: string, title: string) => {
+  const saved = await agentApi.renameSession(id, title);
+  setSessions((previous) =>
+    previous.map((item) => (item.id === id ? saved : item)),
+  );
+  setSession((previous) =>
+    previous && previous.id === id ? { ...previous, title: saved.title } : previous,
+  );
+  logInfo("agent", `重命名会话：${id}`);
+  return saved;
+};
+
 export const agentStore = {
   sessions,
   activeId,
@@ -292,5 +304,6 @@ export const agentStore = {
   stopSession,
   deleteSession,
   revealSession,
+  renameSession,
   isSending: (id: string | null | undefined) => Boolean(id && liveMap()[id]),
 };

@@ -228,6 +228,15 @@ pub fn reveal_session(app: AppHandle, id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn rename_session(
+    app: AppHandle,
+    id: String,
+    title: String,
+) -> Result<AgentSessionSummary, String> {
+    store::rename_session(&app, &id, &title)
+}
+
+#[tauri::command]
 pub fn stop_generation(generation: State<'_, GenerationState>, session_id: String) {
     generation.stop(&session_id);
 }

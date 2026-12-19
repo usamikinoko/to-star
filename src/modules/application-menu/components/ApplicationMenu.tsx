@@ -24,8 +24,8 @@ export const ApplicationMenu = () => {
 
   return (
     <DropdownMenu placement="bottom-start">
-      <DropdownMenuTrigger aria-label="菜单" class="h-6 w-6 rounded-[4px] py-0">
-        <MenuIcon class="h-3.5 w-3.5" />
+      <DropdownMenuTrigger aria-label="菜单" class="h-8 w-8 rounded-[4px] py-0">
+        <MenuIcon class="h-4 w-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent class="w-44">
         <DropdownMenuGroup>

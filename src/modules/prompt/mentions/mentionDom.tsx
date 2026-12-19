@@ -8,18 +8,18 @@ export const createMentionChip = (option: MentionOption) => {
   chip.dataset.mentionId = option.id;
   chip.dataset.mentionKind = option.kind;
   chip.className =
-    "mx-0.5 inline-flex h-[18px] max-w-[180px] select-none items-center gap-1 rounded-[3px] border border-border bg-muted px-1 align-middle text-[11px] leading-none text-foreground";
+    "mx-0.5 inline-flex h-5 max-w-[180px] select-none items-center gap-1 rounded-[3px] border border-border bg-muted px-1.5 align-middle text-xs leading-none text-foreground";
 
   const icon = document.createElement("span");
-  icon.className = "inline-flex h-3 w-3 shrink-0 items-center justify-center";
+  icon.className = "inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center";
   render(
-    () => <Dynamic component={EXTENSION_META[option.kind].icon} class="h-3 w-3" />,
+    () => <Dynamic component={EXTENSION_META[option.kind].icon} class="h-3.5 w-3.5" />,
     icon,
   );
   chip.appendChild(icon);
 
   const label = document.createElement("span");
-  label.className = "truncate font-mono text-[10.5px]";
+  label.className = "truncate leading-none";
   label.textContent = option.id;
   chip.appendChild(label);
 

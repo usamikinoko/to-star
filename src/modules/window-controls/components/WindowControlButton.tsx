@@ -15,7 +15,7 @@ export const WindowControlButton = (props: WindowControlButtonProps) => (
     size="icon"
     aria-label={props.label}
     class={cn(
-      "h-6 w-8 rounded-[4px] py-0",
+      "h-8 w-8 rounded-[4px] py-0",
       props.tone === "danger" &&
         "hover:bg-destructive hover:text-destructive-foreground focus-visible:ring-destructive/40",
     )}

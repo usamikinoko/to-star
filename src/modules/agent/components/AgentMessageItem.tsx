@@ -14,10 +14,7 @@ export const AgentMessageItem = (props: AgentMessageItemProps) => (
     fallback={
       <article class="flex flex-col gap-2">
         <Show when={props.message.steps && props.message.steps.length > 0}>
-          <AgentTrace
-            steps={props.message.steps ?? []}
-            thinkingMs={props.message.thinkingMs}
-          />
+          <AgentTrace steps={props.message.steps ?? []} />
         </Show>
         <Show when={props.message.text}>
           <AgentMarkdown source={props.message.text} />

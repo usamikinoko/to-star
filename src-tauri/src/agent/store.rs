@@ -127,6 +127,30 @@ pub fn save_session(app: &AppHandle, session: &AgentSession) -> Result<(), Strin
     write_session_file(&session_file(&directory), session)
 }
 
+pub fn rename_session(
+    app: &AppHandle,
+    id: &str,
+    title: &str,
+) -> Result<AgentSessionSummary, String> {
+    let trimmed = title.trim();
+
+    if trimmed.is_empty() {
+        return Err("会话名称不能为空".to_string());
+    }
+
+    let directory = session_dir(app, id)?;
+    let path = session_file(&directory);
+
+    if !path.is_file() {
+        return Err(format!("未找到会话：{id}"));
+    }
+
+    let mut session = read_session_file(&path)?;
+    session.title = trimmed.chars().take(80).collect();
+    write_session_file(&path, &session)?;
+    Ok(summary_of(&session))
+}
+
 pub fn delete_session(app: &AppHandle, id: &str) -> Result<(), String> {
     let directory = session_dir(app, id)?;
 

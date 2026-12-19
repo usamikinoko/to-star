@@ -181,7 +181,7 @@ export const ExtensionEditorDialog = (props: ExtensionEditorDialogProps) => {
             }}
             class={`${inputClass} min-h-[180px] resize-y px-3 py-2.5 leading-relaxed`}
           />
-          <div class="flex items-center text-[11px] tabular-nums text-muted-foreground">
+          <div class="flex items-center text-sm tabular-nums text-muted-foreground">
             <span>
               {stats().words} words · {stats().chars} 字符
             </span>

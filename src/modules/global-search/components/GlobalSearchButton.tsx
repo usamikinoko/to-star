@@ -6,8 +6,8 @@ export const GlobalSearchButton = () => (
     variant="ghost"
     size="icon"
     aria-label="全局搜索"
-    class="h-6 w-6 rounded-[4px] py-0"
+    class="h-8 w-8 rounded-[4px] py-0"
   >
-    <SearchIcon class="h-3.5 w-3.5" />
+    <SearchIcon class="h-4 w-4" />
   </Button>
 );

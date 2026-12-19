@@ -93,10 +93,10 @@ export const AgentThread = () => {
               <Show
                 when={live().text}
                 fallback={
-                  <p class="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                  <p class="flex items-center gap-2 text-xs text-muted-foreground">
                     <span>{liveSteps().length > 0 ? "正在执行" : "正在思考"}</span>
                     <span class="tabular-nums">{elapsed().toFixed(1)}s</span>
-                    <span class="flex gap-0.5" aria-hidden="true">
+                    <span class="flex gap-1" aria-hidden="true">
                       <For each={dots}>
                         {(delay) => (
                           <span

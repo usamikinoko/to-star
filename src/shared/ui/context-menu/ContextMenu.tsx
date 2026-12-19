@@ -1,19 +1,22 @@
 import { createEffect, createSignal, For, onCleanup } from "solid-js";
 import { Portal } from "solid-js/web";
+import { cn } from "@/shared/lib/utils";
 
-export type SessionMenuItem = {
+export type ContextMenuItem = {
   label: string;
+  disabled?: boolean;
+  danger?: boolean;
   onSelect: () => void;
 };
 
-type SessionContextMenuProps = {
+type ContextMenuProps = {
   x: number;
   y: number;
-  items: SessionMenuItem[];
+  items: ContextMenuItem[];
   onClose: () => void;
 };
 
-export const SessionContextMenu = (props: SessionContextMenuProps) => {
+export const ContextMenu = (props: ContextMenuProps) => {
   let menu: HTMLDivElement | undefined;
   const [position, setPosition] = createSignal({ left: props.x, top: props.y });
 
@@ -73,8 +76,18 @@ export const SessionContextMenu = (props: SessionContextMenuProps) => {
           {(item) => (
             <button
               type="button"
-              class="flex h-7 w-full items-center justify-start rounded-[4px] px-2 text-left text-[13px] text-foreground outline-none transition-colors hover:bg-accent focus-visible:bg-accent"
+              disabled={item.disabled}
+              class={cn(
+                "flex h-8 w-full items-center justify-start rounded-[4px] px-2.5 text-left text-sm outline-none transition-colors focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-40",
+                item.danger
+                  ? "text-destructive hover:bg-destructive/10"
+                  : "text-foreground hover:bg-accent",
+              )}
               onClick={() => {
+                if (item.disabled) {
+                  return;
+                }
+
                 item.onSelect();
                 props.onClose();
               }}

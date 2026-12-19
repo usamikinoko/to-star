@@ -12,13 +12,13 @@ export const WindowControls = () => {
   return (
     <div class="flex items-center gap-0.5">
       <WindowControlButton label="隐藏" onClick={controls.minimize}>
-        <MinimizeIcon class="h-3 w-3" />
+        <MinimizeIcon class="h-4 w-4" />
       </WindowControlButton>
       <WindowControlButton label="窗口缩放" onClick={controls.toggleMaximize}>
-        <MaximizeIcon class="h-3 w-3" />
+        <MaximizeIcon class="h-4 w-4" />
       </WindowControlButton>
       <WindowControlButton label="关闭" tone="danger" onClick={controls.close}>
-        <CloseIcon class="h-3 w-3" />
+        <CloseIcon class="h-4 w-4" />
       </WindowControlButton>
     </div>
   );

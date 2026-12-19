@@ -102,3 +102,15 @@
   "11:52":
     type: fix
     description: 修正工具调用用量累计与路径校验
+  "12:50":
+    type: feat
+    description: 新增历史会话与标签页重命名
+  "12:52":
+    type: fix
+    description: 隔离各标签页独立路由访问记录
+  "12:54":
+    type: style
+    description: 重构拓展设置与思考链界面样式
+  "12:56":
+    type: style
+    description: 统一标题栏控件高度与引用输入细节

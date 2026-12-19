@@ -7,10 +7,7 @@ import { Button } from "@/shared/ui/button";
 import { askConfirm } from "@/shared/ui/confirm";
 import { PlusIcon } from "@/shared/ui/icons/ActionIcons";
 import type { FloatingAnchor } from "@/shared/ui/floating-card";
-import {
-  EXTENSION_KIND_ORDER,
-  EXTENSION_META,
-} from "../config/extensionKinds";
+import { EXTENSION_KIND_ORDER, EXTENSION_META } from "../config/extensionKinds";
 import { extensionStore } from "../state/extensionStore";
 import type { ExtensionItem, ExtensionKind } from "../types/extension.types";
 import { ExtensionDetailCard } from "./ExtensionDetailCard";
@@ -40,6 +37,10 @@ export const ExtensionsSettings = () => {
   });
 
   const selectKind = (next: ExtensionKind) => {
+    if (next === kind()) {
+      return;
+    }
+
     setDetail(null);
     setEditing(undefined);
     setKind(next);
@@ -47,12 +48,13 @@ export const ExtensionsSettings = () => {
 
   const currentItems = () => extensionStore.listOf(kind());
   const meta = () => EXTENSION_META[kind()];
+  const manageable = () => kind() === "prompt";
 
   const handleDelete = async (item: ExtensionItem) => {
     setDetail(null);
     const confirmed = await askConfirm({
       title: `删除${meta().dialogTitle}`,
-      message: `确认删除「${item.name}」？对应的本地文件会一并移除，不可恢复。`,
+      message: `确定删除「${item.name}」吗？此操作不可撤销。`,
       confirmText: "删除",
       danger: true,
     });
@@ -87,107 +89,88 @@ export const ExtensionsSettings = () => {
         </p>
       </header>
 
-      <section class="flex flex-col gap-2">
-        <h3 class="text-sm font-semibold leading-5 text-foreground">拓展切换</h3>
-        <div class="grid grid-cols-4 gap-2">
-          <For each={EXTENSION_KIND_ORDER}>
-            {(item) => {
-              const info = EXTENSION_META[item];
-              return (
-                <button
-                  type="button"
-                  class={cn(
-                    "flex h-10 items-center justify-center gap-2 rounded-[4px] border px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
-                    kind() === item
-                      ? "border-border bg-accent text-foreground"
-                      : "border-border bg-card text-muted-foreground hover:bg-accent/70 hover:text-foreground",
-                  )}
-                  onClick={() => selectKind(item)}
-                >
-                  <Dynamic component={info.icon} class="h-4 w-4 shrink-0" />
-                  <span class="truncate">{info.plural}</span>
-                </button>
-              );
-            }}
-          </For>
-        </div>
-      </section>
+      <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="拓展切换">
+        <For each={EXTENSION_KIND_ORDER}>
+          {(item) => {
+            const info = EXTENSION_META[item];
+            return (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={kind() === item}
+                class={cn(
+                  "flex h-8 items-center gap-1.5 rounded-[4px] border px-2.5 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
+                  kind() === item
+                    ? "border-border bg-accent text-foreground"
+                    : "border-border bg-card text-muted-foreground hover:bg-accent/70 hover:text-foreground",
+                )}
+                onClick={() => selectKind(item)}
+              >
+                <Dynamic component={info.icon} class="h-3.5 w-3.5 shrink-0" />
+                <span class="truncate">{info.plural}</span>
+              </button>
+            );
+          }}
+        </For>
+      </div>
 
-      <section class="flex flex-col gap-2">
-        <h3 class="text-sm font-semibold leading-5 text-foreground">拓展设置</h3>
-        <div class="flex items-start gap-4">
-          <nav class="flex w-32 shrink-0 flex-col gap-1" aria-label="拓展分类">
-            <For each={EXTENSION_KIND_ORDER}>
-              {(item) => {
-                const info = EXTENSION_META[item];
-                return (
-                  <button
-                    type="button"
-                    aria-current={kind() === item ? "page" : undefined}
-                    class={cn(
-                      "flex h-9 w-full items-center gap-2.5 rounded-[4px] px-2.5 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/30",
-                      kind() === item
-                        ? "bg-accent text-foreground"
-                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                    )}
-                    onClick={() => selectKind(item)}
-                  >
-                    <Dynamic component={info.icon} class="h-4 w-4 shrink-0" />
-                    <span class="truncate">{info.navLabel}</span>
-                  </button>
-                );
-              }}
-            </For>
-          </nav>
+      <section class="flex flex-col">
+        <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">拓展设置</h3>
+        <Show when={manageable()}>
+          <Button
+            variant="outline"
+            onClick={handleAdd}
+            class="mb-3 h-9 w-full gap-1.5 px-3.5 text-sm"
+          >
+            <PlusIcon class="h-4 w-4" />
+            {meta().addLabel}
+          </Button>
+        </Show>
+        <div class="overflow-hidden rounded-[4px] border border-border bg-card shadow-soft">
+          <Switch>
+            <Match when={loading()}>
+              <div class="flex h-16 items-center justify-center text-sm text-muted-foreground">
+                加载中...
+              </div>
+            </Match>
+            <Match when={currentItems().length === 0}>
+              <div class="flex h-16 items-center justify-center text-sm text-muted-foreground">
+                暂无{meta().plural}
+              </div>
+            </Match>
+            <Match when={currentItems().length > 0}>
+              <For each={currentItems()}>
+                {(item, index) => (
+                  <ExtensionRow
+                    item={item}
+                    divided={index() > 0}
+                    onOpenDetail={(el) => {
+                      const current = detail();
 
-          <div class="flex min-w-0 flex-1 flex-col gap-3">
-            <Button
-              variant="outline"
-              onClick={handleAdd}
-              class="h-9 w-full gap-1.5 px-3.5 text-sm"
-            >
-              <PlusIcon class="h-4 w-4" />
-              {meta().addLabel}
-            </Button>
+                      if (current?.anchor.el === el) {
+                        setDetail(null);
+                        return;
+                      }
 
-            <div class="overflow-hidden rounded-[4px] border border-border bg-card shadow-soft">
-              <Switch>
-                <Match when={loading()}>
-                  <div class="flex h-16 items-center justify-center text-sm text-muted-foreground">
-                    加载中...
-                  </div>
-                </Match>
-                <Match when={currentItems().length === 0}>
-                  <div class="flex h-16 items-center justify-center text-sm text-muted-foreground">
-                    暂无{meta().plural}
-                  </div>
-                </Match>
-                <Match when={currentItems().length > 0}>
-                  <For each={currentItems()}>
-                    {(item, index) => (
-                      <ExtensionRow
-                        kind={kind()}
-                        item={item}
-                        divided={index() > 0}
-                        onOpenDetail={(event) => {
-                          const el = event.currentTarget as HTMLElement;
-                          setDetail({
-                            item,
-                            anchor: { el, rect: el.getBoundingClientRect() },
-                          });
-                        }}
-                        onEdit={() => {
-                          setDetail(null);
-                          setEditing(item);
-                        }}
-                        onDelete={() => void handleDelete(item)}
-                      />
-                    )}
-                  </For>
-                </Match>
-              </Switch>
-            </div>
-          </div>
+                      setDetail({
+                        item,
+                        anchor: { el, rect: el.getBoundingClientRect() },
+                      });
+                    }}
+                    onEdit={
+                      manageable()
+                        ? () => {
+                            setDetail(null);
+                            setEditing(item);
+                          }
+                        : undefined
+                    }
+                    onDelete={manageable() ? () => void handleDelete(item) : undefined}
+                  />
+                )}
+              </For>
+            </Match>
+          </Switch>
         </div>
       </section>
 

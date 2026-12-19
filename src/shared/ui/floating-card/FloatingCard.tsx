@@ -10,13 +10,20 @@ export type FloatingAnchor = {
 type FloatingCardProps = ParentProps<{
   anchor: FloatingAnchor;
   width?: number;
+  placement?: "auto" | "bottom";
+  matchAnchorWidth?: boolean;
   onClose: () => void;
   class?: string;
 }>;
 
 export const FloatingCard = (props: FloatingCardProps) => {
   let panelRef: HTMLDivElement | undefined;
-  const width = createMemo(() => Math.min(props.width ?? 248, window.innerWidth - 16));
+  const width = createMemo(() => {
+    const desired = props.matchAnchorWidth
+      ? props.anchor.rect.width
+      : (props.width ?? 248);
+    return Math.min(Math.max(desired, 120), window.innerWidth - 16);
+  });
   const position = createMemo(() => {
     const rect = props.anchor.rect;
     const left = Math.min(
@@ -25,7 +32,8 @@ export const FloatingCard = (props: FloatingCardProps) => {
     );
     const spaceBelow = window.innerHeight - rect.bottom - 12;
     const spaceAbove = rect.top - 12;
-    const below = spaceBelow >= 180 || spaceBelow >= spaceAbove;
+    const below =
+      props.placement === "bottom" || spaceBelow >= 180 || spaceBelow >= spaceAbove;
 
     return {
       left: `${left}px`,

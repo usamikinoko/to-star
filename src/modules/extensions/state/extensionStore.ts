@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import { logError, logInfo, logWarn } from "@/modules/logging/services/logger";
 import { notifyError, notifyInfo } from "@/modules/message/state/messageStore";
 import { getErrorMessage } from "@/shared/lib/backend";
+import { BUILTIN_TOOLS } from "../config/builtinExtensions";
 import {
   deleteExtensionFromApi,
   listExtensionsFromApi,
@@ -101,10 +102,21 @@ const deleteExtension = async (kind: ExtensionKind, item: ExtensionItem) => {
   }
 };
 
+const listOf = (kind: ExtensionKind): ExtensionItem[] => {
+  const stored = items()[kind];
+
+  if (kind !== "tool") {
+    return stored;
+  }
+
+  const builtinIds = new Set(BUILTIN_TOOLS.map((item) => item.id));
+  return [...BUILTIN_TOOLS, ...stored.filter((item) => !builtinIds.has(item.id))];
+};
+
 export const extensionStore = {
   items,
   loadedKinds,
-  listOf: (kind: ExtensionKind) => items()[kind],
+  listOf,
   ensureLoaded: ensureExtensionsLoaded,
   loadAll: ensureAllExtensionsLoaded,
   save: saveExtension,

@@ -12,6 +12,7 @@ import {
   getBrowserSession,
   listBrowserSessions,
   readBrowserSession,
+  renameBrowserSession,
   saveBrowserSession,
 } from "./browserSessions";
 import { streamBrowserChat, type BrowserChatMessage } from "./browserStream";
@@ -205,6 +206,9 @@ export const deleteBrowserAgentSession = (id: string) => {
   controllers.delete(id);
   deleteBrowserSession(id);
 };
+
+export const renameBrowserAgentSession = (id: string, title: string) =>
+  renameBrowserSession(id, title);
 
 export const stopBrowserAgentSession = (id: string) => {
   controllers.get(id)?.abort();

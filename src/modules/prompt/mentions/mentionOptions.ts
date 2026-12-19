@@ -1,13 +1,15 @@
 import { createMemo } from "solid-js";
-import { EXTENSION_KIND_ORDER } from "@/modules/extensions/config/extensionKinds";
 import { extensionStore } from "@/modules/extensions/state/extensionStore";
+import type { ExtensionKind } from "@/modules/extensions/types/extension.types";
 import type { MentionOption } from "./mentionTypes";
+
+const MENTION_KIND_ORDER: ExtensionKind[] = ["prompt", "skill", "tool", "mcp"];
 
 export const useMentionOptions = () => {
   const all = createMemo<MentionOption[]>(() => {
     const list: MentionOption[] = [];
 
-    for (const kind of EXTENSION_KIND_ORDER) {
+    for (const kind of MENTION_KIND_ORDER) {
       for (const item of extensionStore.listOf(kind)) {
         list.push({ ...item, kind });
       }

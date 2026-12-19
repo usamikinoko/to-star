@@ -7,8 +7,9 @@ import {
   type Accessor,
   type ParentProps,
 } from "solid-js";
-import { isSettingPath, popPreviousRoute } from "@/app/router/history/routeHistory";
+import { isSettingPath } from "@/app/router/history/routeHistory";
 import { APP_ROUTES } from "@/shared/config/routes";
+import { tabStore } from "@/modules/tabs/state/tabStore";
 import {
   DEFAULT_HOTKEY_BINDINGS,
   HOTKEY_DEFINITIONS,
@@ -71,7 +72,7 @@ export const HotkeysProvider = (props: ParentProps) => {
 
   const toggleSettings = () => {
     if (isSettingPath(location.pathname)) {
-      navigate(popPreviousRoute());
+      navigate(tabStore.takePreviousPath());
       return;
     }
 

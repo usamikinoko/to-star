@@ -23,20 +23,16 @@ export const MentionMenu = (props: MentionMenuProps) => {
 
   return (
     <div class="absolute bottom-[calc(100%+6px)] left-2 right-2 z-40 overflow-hidden rounded-[4px] border border-border bg-popover text-popover-foreground shadow-floating">
-      <div class="flex items-center justify-between border-b border-border px-3 py-1.5 text-[11px] text-muted-foreground">
-        <span>引用技能 / 工具 / 提示词 / MCP</span>
-        <span>{props.options.length} 项</span>
-      </div>
       <div
         ref={list}
         role="listbox"
-        class="max-h-56 overflow-y-auto overscroll-contain p-1"
+        class="max-h-60 overflow-y-auto overscroll-contain p-1"
         onWheel={(event) => event.stopPropagation()}
       >
         <Show
           when={props.options.length > 0}
           fallback={
-            <div class="flex h-12 items-center justify-center text-xs text-muted-foreground">
+            <div class="flex h-12 items-center justify-center text-sm text-muted-foreground">
               无匹配项
             </div>
           }
@@ -48,7 +44,7 @@ export const MentionMenu = (props: MentionMenuProps) => {
               data-index={index}
               aria-selected={props.active === index}
               class={cn(
-                "flex h-8 w-full items-center gap-2 rounded-[3px] px-2 text-left text-[12.5px] outline-none transition-colors",
+                "flex h-9 w-full items-center gap-2 rounded-[4px] px-2.5 text-left text-sm outline-none transition-colors",
                 props.active === index
                   ? "bg-accent text-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -59,15 +55,9 @@ export const MentionMenu = (props: MentionMenuProps) => {
             >
               <Dynamic
                 component={EXTENSION_META[option.kind].icon}
-                class="h-3.5 w-3.5 shrink-0"
+                class="h-4 w-4 shrink-0"
               />
               <span class="min-w-0 flex-1 truncate text-foreground/90">{option.name}</span>
-              <code class="shrink-0 font-mono text-[10.5px] text-muted-foreground">
-                {option.id}
-              </code>
-              <span class="shrink-0 text-[10.5px] text-muted-foreground">
-                {EXTENSION_META[option.kind].label}
-              </span>
             </button>
           ))}
         </Show>

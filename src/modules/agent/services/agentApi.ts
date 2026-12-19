@@ -13,6 +13,7 @@ import {
   deleteBrowserAgentSession,
   getBrowserAgentSession,
   listBrowserAgentSessions,
+  renameBrowserAgentSession,
   sendBrowserAgentMessage,
   stopBrowserAgentSession,
 } from "./browserAgent";
@@ -54,6 +55,13 @@ export const revealSession = (id: string) =>
         invoke<void>("reveal_session", { id }),
       )
     : fallback(() => revealBrowserSession(id));
+
+export const renameSession = (id: string, title: string) =>
+  isTauriRuntime()
+    ? import("@tauri-apps/api/core").then(({ invoke }) =>
+        invoke<AgentSessionSummary>("rename_session", { id, title }),
+      )
+    : fallback(() => renameBrowserAgentSession(id, title));
 
 export const stopGeneration = (sessionId: string) =>
   isTauriRuntime()

@@ -94,6 +94,25 @@ export const deleteBrowserSession = (id: string) => {
   writeSessions(next);
 };
 
+export const renameBrowserSession = (id: string, title: string): AgentSessionSummary => {
+  const trimmed = title.trim();
+
+  if (!trimmed) {
+    throw new Error("会话名称不能为空");
+  }
+
+  const sessions = readSessions();
+  const session = sessions.find((item) => item.id === id);
+
+  if (!session) {
+    throw new Error(`未找到会话：${id}`);
+  }
+
+  session.title = trimmed.slice(0, 80);
+  writeSessions(sessions);
+  return summaryOf(session);
+};
+
 export const revealBrowserSession = (_id: string): never => {
   throw new Error("当前环境无法打开会话目录");
 };

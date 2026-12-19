@@ -15,11 +15,13 @@ import {
 import { APP_ROUTES } from "@/shared/config/routes";
 import { getErrorMessage } from "@/shared/lib/backend";
 import { askConfirm } from "@/shared/ui/confirm";
+import { RenameDialog } from "@/shared/ui/rename-dialog";
 
 export const WorkspacePage = () => {
   const params = useParams<{ workId?: string }>();
   const navigate = useNavigate();
   const [now, setNow] = createSignal(Date.now());
+  const [renameTarget, setRenameTarget] = createSignal<AgentSessionSummary | null>(null);
   let loadSeq = 0;
 
   const activeId = () => agentStore.activeId();
@@ -130,6 +132,18 @@ export const WorkspacePage = () => {
     });
   };
 
+  const handleRequestRename = async (session: AgentSessionSummary, title: string) => {
+    try {
+      await agentStore.renameSession(session.id, title);
+      notifyInfo(`已重命名为「${title}」`);
+    } catch (error) {
+      const message = getErrorMessage(error);
+      logError("workspace", `重命名会话失败：${message}`);
+      notifyError(message);
+      throw error;
+    }
+  };
+
   const handleRequestDelete = async (session: AgentSessionSummary) => {
     const confirmed = await askConfirm({
       title: "删除对话",
@@ -190,6 +204,7 @@ export const WorkspacePage = () => {
         onNewTask={() => void handleNewTask()}
         onOpenSession={handleOpenSession}
         onReveal={handleReveal}
+        onRequestRename={(session) => setRenameTarget(session)}
         onRequestDelete={(session) => void handleRequestDelete(session)}
       />
 
@@ -226,6 +241,17 @@ export const WorkspacePage = () => {
           </div>
         </div>
       </div>
+      <Show when={renameTarget()}>
+        {(session) => (
+          <RenameDialog
+            title="重命名对话"
+            initialValue={session().title || "新会话"}
+            placeholder="输入会话名称"
+            onClose={() => setRenameTarget(null)}
+            onConfirm={(value) => handleRequestRename(session(), value)}
+          />
+        )}
+      </Show>
     </div>
   );
 };
