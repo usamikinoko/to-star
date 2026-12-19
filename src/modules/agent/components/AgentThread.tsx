@@ -165,7 +165,15 @@ export const AgentThread = () => {
                   </div>
                 )}
               </For>
-              <Show when={liveWaiting()}>
+              <Show when={live().notice}>
+                {(notice) => (
+                  <p class="flex items-center gap-2 text-[10px] text-muted-foreground">
+                    <span class="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-destructive/70" />
+                    <span class="min-w-0 truncate">{notice()}</span>
+                  </p>
+                )}
+              </Show>
+              <Show when={liveWaiting() && !live().notice}>
                 <p class="flex items-center gap-2 text-[10px] text-muted-foreground">
                   <span>正在思考</span>
                   <span class="tabular-nums">{elapsed().toFixed(1)}s</span>

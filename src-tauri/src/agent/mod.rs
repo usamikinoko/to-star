@@ -3,6 +3,7 @@ pub mod models;
 pub mod orchestrator;
 pub mod protocol;
 pub mod recorder;
+pub mod retry;
 pub mod state;
 pub mod store;
 pub mod system;

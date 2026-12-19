@@ -22,6 +22,7 @@ pub fn clip_detail(text: &str) -> String {
     clipped
 }
 
+#[derive(Clone)]
 pub struct Recorder {
     started_at: u64,
     round_text: String,
@@ -36,6 +37,7 @@ pub struct Recorder {
     model: String,
     id_prefix: String,
     agent: Option<AgentStepAgent>,
+    progress: usize,
 }
 
 impl Recorder {
@@ -62,6 +64,7 @@ impl Recorder {
             model: model.to_string(),
             id_prefix: id_prefix.to_string(),
             agent,
+            progress: 0,
         }
     }
 
@@ -92,6 +95,21 @@ impl Recorder {
 
     pub fn segment_count(&self) -> usize {
         self.segments.len()
+    }
+
+    pub fn last_segment(&self) -> Option<AgentSegment> {
+        self.segments.last().cloned()
+    }
+
+    pub fn step_ids(&self) -> Vec<String> {
+        self.segments
+            .iter()
+            .flat_map(|segment| segment.steps.iter().map(|step| step.id.clone()))
+            .collect()
+    }
+
+    pub fn progress(&self) -> usize {
+        self.progress
     }
 
     fn flush_round_usage(&mut self) {
@@ -185,6 +203,7 @@ impl Recorder {
         }
 
         self.open_think();
+        self.progress = self.progress.saturating_add(1);
 
         if let Some(step) = self
             .current_segment_mut()
@@ -203,6 +222,7 @@ impl Recorder {
         }
 
         let closed = self.close_think("done");
+        self.progress = self.progress.saturating_add(1);
         self.round_text.push_str(delta);
         self.current_segment_mut().text.push_str(delta);
         closed

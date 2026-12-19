@@ -1,5 +1,9 @@
+use crate::agent::retry::{
+    MAX_RETRIES, backoff_delay, is_retryable_status, parse_retry_after, wait_or_stop,
+};
 use serde_json::{Value, json};
 use std::time::Duration;
+use tokio::sync::watch;
 
 const OUTPUT_LIMIT: usize = 12_000;
 const SNIPPET_LIMIT: usize = 420;
@@ -52,7 +56,19 @@ fn error_message(raw: &str, status: reqwest::StatusCode) -> String {
     }
 }
 
-pub async fn search(args: &Value) -> Result<String, String> {
+async fn wait_retry(
+    stop: &mut watch::Receiver<bool>,
+    retries: u32,
+    retry_after: Option<Duration>,
+) -> bool {
+    if wait_or_stop(stop, backoff_delay(retries, retry_after)).await {
+        return false;
+    }
+
+    true
+}
+
+pub async fn search(args: &Value, stop: &mut watch::Receiver<bool>) -> Result<String, String> {
     let query = text(args, "query");
 
     if query.is_empty() {
@@ -82,67 +98,144 @@ pub async fn search(args: &Value) -> Result<String, String> {
         .timeout(Duration::from_secs(40))
         .build()
         .map_err(|error| format!("网络客户端初始化失败：{error}"))?;
-    let response = client
-        .post("https://api.tavily.com/search")
-        .json(&json!({
-            "api_key": api_key,
-            "query": query,
-            "topic": "general",
-            "search_depth": depth,
-            "max_results": max_results,
-            "include_answer": false,
-            "include_raw_content": false
-        }))
-        .send()
-        .await
-        .map_err(|error| format!("Tavily 请求失败：{error}"))?;
-    let status = response.status();
-    let raw = response
-        .text()
-        .await
-        .map_err(|error| format!("读取 Tavily 响应失败：{error}"))?;
+    let body = json!({
+        "api_key": api_key,
+        "query": query,
+        "topic": "general",
+        "search_depth": depth,
+        "max_results": max_results,
+        "include_answer": false,
+        "include_raw_content": false
+    });
+    let mut retries = 0u32;
 
-    if !status.is_success() {
-        return Err(error_message(&raw, status));
-    }
-
-    let payload: Value =
-        serde_json::from_str(&raw).map_err(|error| format!("解析 Tavily 响应失败：{error}"))?;
-    let results = payload
-        .get("results")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-
-    if results.is_empty() {
-        return Ok(format!("查询：{query}\n未找到相关网页结果。"));
-    }
-
-    let mut parts = vec![format!("查询：{query}")];
-
-    if let Some(answer) = payload.get("answer").and_then(Value::as_str) {
-        if !answer.trim().is_empty() {
-            parts.push(format!("摘要：{}", answer.trim()));
+    loop {
+        if *stop.borrow() {
+            return Err("网页搜索已停止".to_string());
         }
-    }
 
-    for (index, item) in results.iter().take(max_results).enumerate() {
-        let title = text(item, "title");
-        let url = text(item, "url");
-        let content = text(item, "content");
-        let snippet = clip(content, SNIPPET_LIMIT);
-        parts.push(format!(
-            "{}. {}\n{}\n{}",
-            index + 1,
-            if title.is_empty() {
-                "未命名结果"
-            } else {
-                title
-            },
-            url,
-            snippet
-        ));
-    }
+        let response = match client
+            .post("https://api.tavily.com/search")
+            .json(&body)
+            .send()
+            .await
+        {
+            Ok(response) => response,
+            Err(error) => {
+                let message = if error.is_timeout() {
+                    format!("Tavily 请求超时：{error}")
+                } else {
+                    format!("Tavily 请求失败：{error}")
+                };
 
-    Ok(clip(&parts.join("\n\n"), OUTPUT_LIMIT))
+                if retries >= MAX_RETRIES {
+                    return Err(message);
+                }
+
+                let ok = wait_retry(stop, retries, None).await;
+                retries += 1;
+
+                if !ok {
+                    return Err("网页搜索已停止".to_string());
+                }
+
+                continue;
+            }
+        };
+        let status = response.status();
+        let retry_after = parse_retry_after(response.headers());
+        let raw = match response.text().await {
+            Ok(raw) => raw,
+            Err(error) => {
+                let message = format!("读取 Tavily 响应失败：{error}");
+
+                if retries >= MAX_RETRIES {
+                    return Err(message);
+                }
+
+                let ok = wait_retry(stop, retries, None).await;
+                retries += 1;
+
+                if !ok {
+                    return Err("网页搜索已停止".to_string());
+                }
+
+                continue;
+            }
+        };
+
+        if !status.is_success() {
+            let message = error_message(&raw, status);
+
+            if !is_retryable_status(status.as_u16()) || retries >= MAX_RETRIES {
+                return Err(message);
+            }
+
+            let ok = wait_retry(stop, retries, retry_after).await;
+            retries += 1;
+
+            if !ok {
+                return Err("网页搜索已停止".to_string());
+            }
+
+            continue;
+        }
+
+        let payload: Value = match serde_json::from_str(&raw) {
+            Ok(value) => value,
+            Err(error) => {
+                let message = format!("解析 Tavily 响应失败：{error}");
+
+                if retries >= MAX_RETRIES {
+                    return Err(message);
+                }
+
+                let ok = wait_retry(stop, retries, None).await;
+                retries += 1;
+
+                if !ok {
+                    return Err("网页搜索已停止".to_string());
+                }
+
+                continue;
+            }
+        };
+        let results = payload
+            .get("results")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+
+        if results.is_empty() {
+            return Ok(format!("查询：{query}\n未找到相关网页结果。"));
+        }
+
+        let mut parts = vec![format!("查询：{query}")];
+
+        if let Some(answer) = payload.get("answer").and_then(Value::as_str) {
+            if !answer.trim().is_empty() {
+                parts.push(format!("摘要：{}", answer.trim()));
+            }
+        }
+
+        for (index, item) in results.iter().take(max_results).enumerate() {
+            let title = text(item, "title");
+            let url = text(item, "url");
+            let content = text(item, "content");
+            let snippet = clip(content, SNIPPET_LIMIT);
+            parts.push(format!(
+                "{}. {}\n{}\n{}",
+                index + 1,
+                if title.is_empty() {
+                    "未命名结果"
+                } else {
+                    title
+                },
+                url,
+                snippet
+            ));
+        }
+
+        return Ok(clip(&parts.join("\n\n"), OUTPUT_LIMIT));
+    }
 }

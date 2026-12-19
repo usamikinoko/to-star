@@ -1,4 +1,5 @@
 use crate::agent::memory::ChatMessage;
+use crate::agent::retry::{RequestFailure, is_retryable_status, parse_retry_after};
 use crate::agent::tools::ToolDef;
 use crate::providers::capabilities::thinking_levels_for_model;
 use crate::providers::validation::validate_base_url;
@@ -321,14 +322,14 @@ pub async fn send_chat(
     messages: &[ChatMessage],
     tools: &[ToolDef],
     system_prompt: &str,
-) -> Result<Response, String> {
+) -> Result<Response, RequestFailure> {
     let path = match provider.protocol {
         ApiProtocol::OpenAiChatCompletions => "chat/completions",
         ApiProtocol::OpenAiResponse => "responses",
         ApiProtocol::AnthropicMessages => "messages",
     };
-    let url = endpoint(&provider.base_url, path)?;
-    let client = build_client()?;
+    let url = endpoint(&provider.base_url, path).map_err(RequestFailure::permanent)?;
+    let client = build_client().map_err(RequestFailure::permanent)?;
     let body = build_body(
         provider,
         model,
@@ -342,13 +343,24 @@ pub async fn send_chat(
         provider.protocol,
         &provider.api_key,
     );
-    let response = request
-        .send()
-        .await
-        .map_err(|error| format!("请求失败：{error}"))?;
+    let response = request.send().await.map_err(|error| {
+        let message = if error.is_timeout() {
+            format!("请求超时：{error}")
+        } else {
+            format!("请求失败：{error}")
+        };
+        RequestFailure::transient(message)
+    })?;
+    let status = response.status();
 
-    if !response.status().is_success() {
-        return Err(read_error(response).await);
+    if !status.is_success() {
+        let retry_after = parse_retry_after(response.headers());
+        let message = read_error(response).await;
+        return Err(RequestFailure {
+            message,
+            retryable: is_retryable_status(status.as_u16()),
+            retry_after,
+        });
     }
 
     Ok(response)

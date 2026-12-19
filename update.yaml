@@ -141,3 +141,9 @@
   "14:02":
     type: fix
     description: 完善分段会话记忆与流式分段刷新
+  "15:00":
+    type: fix
+    description: 补全模型与搜索请求重试和回滚策略
+  "15:02":
+    type: fix
+    description: 完善流式中断重试提示与边界兜底

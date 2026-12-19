@@ -80,13 +80,24 @@ export type AgentStreamHandlers = {
   onStep?: (step: AgentStep) => void;
   onThinkDelta?: (step: AgentStep, text: string) => void;
   onSegmentStart?: () => void;
+  onRollback?: (rollback: AgentRollback) => void;
+  onRetry?: (message: string) => void;
+};
+
+export type AgentRollback = {
+  segment?: AgentSegment | null;
+  segmentCount?: number | null;
+  removeSteps?: string[] | null;
 };
 
 export type AgentStreamEvent = {
-  type: "delta" | "thinking" | "step" | "think-delta" | "segment";
+  type: "delta" | "thinking" | "step" | "think-delta" | "segment" | "rollback" | "retry";
   sessionId: string;
   text: string;
   step?: AgentStep | null;
+  segment?: AgentSegment | null;
+  segmentCount?: number | null;
+  removeSteps?: string[] | null;
 };
 
 export type SendMessageResult = {

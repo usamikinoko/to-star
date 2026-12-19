@@ -99,6 +99,14 @@ export const sendMessage = async (
 
     if (payload.type === "segment") {
       handlers.onSegmentStart?.();
+    } else if (payload.type === "rollback") {
+      handlers.onRollback?.({
+        segment: payload.segment ?? null,
+        segmentCount: payload.segmentCount ?? null,
+        removeSteps: payload.removeSteps ?? null,
+      });
+    } else if (payload.type === "retry") {
+      handlers.onRetry?.(payload.text);
     } else if (payload.type === "step" && payload.step) {
       handlers.onStep?.(payload.step);
     } else if (payload.type === "think-delta" && payload.step) {

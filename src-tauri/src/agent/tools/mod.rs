@@ -207,7 +207,7 @@ pub fn call_arguments(call: &ToolCall) -> Value {
 pub async fn execute(
     call: &ToolCall,
     workspace: &str,
-    stop: &watch::Receiver<bool>,
+    stop: &mut watch::Receiver<bool>,
 ) -> (bool, String) {
     let root = match paths::root_of(workspace) {
         Ok(root) => root,
@@ -221,7 +221,7 @@ pub async fn execute(
     }
 
     if call.name == "web_search" {
-        return match web::search(&args).await {
+        return match web::search(&args, stop).await {
             Ok(output) => (true, output),
             Err(error) => (false, error),
         };

@@ -7,19 +7,15 @@ import type {
   AgentMessage,
   AgentSession,
   AgentSessionSummary,
-  AgentStep,
   SendPromptConfig,
 } from "../types/agent.types";
-
-export type LiveSegment = {
-  text: string;
-  steps: AgentStep[];
-};
-
-export type LiveTurn = {
-  segments: LiveSegment[];
-  startedAt: number;
-};
+import {
+  applyRollback,
+  liveThinkStep,
+  toStep,
+  updateCurrentSegment,
+  type LiveTurn,
+} from "./liveTurn";
 
 const [sessions, setSessions] = createSignal<AgentSessionSummary[]>([]);
 const [activeId, setActiveId] = createSignal<string | null>(null);
@@ -53,39 +49,6 @@ const clearLive = (id: string) => {
     delete next[id];
     return next;
   });
-};
-
-const toStep = (patch: Partial<AgentStep> & Pick<AgentStep, "id" | "kind">) => ({
-  title: patch.kind === "tool" ? patch.title || "工具调用" : "思考",
-  detail: patch.detail ?? "",
-  status: patch.status ?? "running",
-  startedAt: patch.startedAt ?? Date.now(),
-  ...patch,
-}) as AgentStep;
-
-const updateCurrentSegment = (
-  current: LiveTurn,
-  updater: (segment: LiveSegment) => LiveSegment,
-): LiveTurn => {
-  const segments: LiveSegment[] =
-    current.segments.length > 0 ? [...current.segments] : [{ text: "", steps: [] }];
-  const index = segments.length - 1;
-  segments[index] = updater(segments[index]);
-  return { ...current, segments };
-};
-
-let liveSeq = 0;
-
-const liveThinkStep = (): AgentStep => {
-  liveSeq += 1;
-  return {
-    id: `live-think-${liveSeq}`,
-    kind: "think",
-    title: "思考",
-    detail: "",
-    status: "running",
-    startedAt: Date.now(),
-  };
 };
 
 const refreshSessions = async () => {
@@ -143,7 +106,10 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
 
   const title = titleOf(body);
   const startedAt = Date.now();
-  setLiveMap((previous) => ({ ...previous, [id]: { segments: [], startedAt } }));
+  setLiveMap((previous) => ({
+    ...previous,
+    [id]: { segments: [], startedAt, notice: null },
+  }));
   setFailures((previous) => ({ ...previous, [id]: null }));
   setSessions((previous) =>
     previous.map((item) =>
@@ -172,7 +138,14 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
           patchLive(id, (current) => ({
             ...current,
             segments: [...current.segments, { text: "", steps: [] }],
+            notice: null,
           })),
+        onRollback: (rollback) =>
+          patchLive(id, (current) => applyRollback(current, rollback)),
+        onRetry: (message) => {
+          logWarn("agent", message);
+          patchLive(id, (current) => ({ ...current, notice: message }));
+        },
         onStep: (step) =>
           patchLive(id, (current) =>
             updateCurrentSegment(current, (segment) => {

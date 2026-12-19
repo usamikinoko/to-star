@@ -60,6 +60,9 @@ impl<'a> Parser<'a> {
             session_id: self.session_id.to_string(),
             text: text.to_string(),
             step,
+            segment: None,
+            segment_count: None,
+            remove_steps: None,
         };
         let _ = self.app.emit("agent-event", payload);
     }
@@ -70,6 +73,10 @@ impl<'a> Parser<'a> {
 
     pub(super) fn emit_step(&self, kind: &str, step: AgentStep) {
         self.emit_event(kind, "", Some(step));
+    }
+
+    pub(super) fn recorder_progress(&self) -> usize {
+        self.recorder.progress()
     }
 
     pub(super) fn thinking(&mut self, text: &str) {

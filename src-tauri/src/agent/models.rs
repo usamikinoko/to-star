@@ -148,6 +148,12 @@ pub struct AgentStreamEvent {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub step: Option<AgentStep>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub segment: Option<AgentSegment>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub segment_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remove_steps: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -35,6 +35,9 @@ pub fn emit_step(app: &AppHandle, session_id: &str, step: AgentStep) {
         session_id: session_id.to_string(),
         text: String::new(),
         step: Some(step),
+        segment: None,
+        segment_count: None,
+        remove_steps: None,
     };
     let _ = app.emit("agent-event", payload);
 }
@@ -45,6 +48,9 @@ fn emit_segment(app: &AppHandle, session_id: &str) {
         session_id: session_id.to_string(),
         text: String::new(),
         step: None,
+        segment: None,
+        segment_count: None,
+        remove_steps: None,
     };
     let _ = app.emit("agent-event", payload);
 }
