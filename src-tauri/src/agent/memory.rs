@@ -48,11 +48,36 @@ fn compact(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+fn message_text(message: &AgentMessage) -> String {
+    if message.role == "assistant" {
+        if let Some(segments) = &message.segments {
+            let text = segments
+                .iter()
+                .filter_map(|segment| {
+                    let trimmed = segment.text.trim();
+                    if trimmed.is_empty() {
+                        None
+                    } else {
+                        Some(trimmed)
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n\n");
+
+            if !text.is_empty() {
+                return text;
+            }
+        }
+    }
+
+    message.text.clone()
+}
+
 pub fn window_messages(messages: &[AgentMessage]) -> Vec<ChatMessage> {
     if messages.len() <= MIN_RECENT {
         return messages
             .iter()
-            .map(|message| ChatMessage::text(&message.role, &message.text))
+            .map(|message| ChatMessage::text(&message.role, message_text(message)))
             .collect();
     }
 
@@ -60,7 +85,7 @@ pub fn window_messages(messages: &[AgentMessage]) -> Vec<ChatMessage> {
     let mut split = messages.len();
 
     for index in (0..messages.len()).rev() {
-        let cost = messages[index].text.chars().count() + 40;
+        let cost = message_text(&messages[index]).chars().count() + 40;
 
         if used + cost > WINDOW_CHARS && messages.len() - index >= MIN_RECENT {
             split = index + 1;
@@ -74,7 +99,7 @@ pub fn window_messages(messages: &[AgentMessage]) -> Vec<ChatMessage> {
     if split == 0 {
         return messages
             .iter()
-            .map(|message| ChatMessage::text(&message.role, &message.text))
+            .map(|message| ChatMessage::text(&message.role, message_text(message)))
             .collect();
     }
 
@@ -82,7 +107,7 @@ pub fn window_messages(messages: &[AgentMessage]) -> Vec<ChatMessage> {
     let mut summary_used = 0usize;
 
     for message in messages[..split].iter().rev() {
-        let text = compact(&message.text);
+        let text = compact(&message_text(message));
 
         if text.is_empty() {
             continue;
@@ -105,7 +130,7 @@ pub fn window_messages(messages: &[AgentMessage]) -> Vec<ChatMessage> {
 
     let mut recent: Vec<ChatMessage> = messages[split..]
         .iter()
-        .map(|message| ChatMessage::text(&message.role, &message.text))
+        .map(|message| ChatMessage::text(&message.role, message_text(message)))
         .collect();
 
     if lines.is_empty() {

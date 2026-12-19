@@ -64,6 +64,15 @@ pub struct AgentUsage {
     pub total_tokens: u64,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSegment {
+    #[serde(default)]
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<AgentStep>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentMessage {
@@ -71,6 +80,8 @@ pub struct AgentMessage {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps: Option<Vec<AgentStep>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub segments: Option<Vec<AgentSegment>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<AgentUsage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

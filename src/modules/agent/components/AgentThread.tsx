@@ -23,7 +23,17 @@ export const AgentThread = () => {
     return id ? agentStore.live()[id] : undefined;
   });
   const liveStart = createMemo(() => activeLive()?.startedAt ?? null);
-  const liveSteps = createMemo(() => activeLive()?.steps ?? []);
+
+  const liveWaiting = () => {
+    const live = activeLive();
+
+    if (!live) {
+      return false;
+    }
+
+    const last = live.segments[live.segments.length - 1];
+    return !last || (!last.text && last.steps.length === 0);
+  };
 
   const elapsed = () => {
     const live = activeLive();
@@ -108,8 +118,7 @@ export const AgentThread = () => {
     const live = activeLive();
     void activeId();
     void session?.messages.length;
-    void live?.text;
-    void live?.steps;
+    void live?.segments;
 
     if (viewport && stick) {
       viewport.scrollTop = viewport.scrollHeight;
@@ -140,30 +149,37 @@ export const AgentThread = () => {
 
         <Show when={activeLive()}>
           {(live) => (
-            <article class="flex flex-col gap-2">
-              <Show when={liveSteps().length > 0}>
-                <AgentTrace steps={liveSteps()} running />
-              </Show>
-              <Show
-                when={live().text}
-                fallback={
-                  <p class="flex items-center gap-2 text-[10px] text-muted-foreground">
-                    <span>{liveSteps().length > 0 ? "正在执行" : "正在思考"}</span>
-                    <span class="tabular-nums">{elapsed().toFixed(1)}s</span>
-                    <span class="flex gap-1" aria-hidden="true">
-                      <For each={dots}>
-                        {(delay) => (
-                          <span
-                            class="h-1 w-1 animate-bounce rounded-full bg-current"
-                            style={{ "animation-delay": `${delay}ms` }}
-                          />
-                        )}
-                      </For>
-                    </span>
-                  </p>
-                }
-              >
-                <AgentMarkdown source={live().text} />
+            <article class="flex flex-col gap-3">
+              <For each={live().segments}>
+                {(segment, index) => (
+                  <div class="flex flex-col gap-2">
+                    <Show when={segment.steps.length > 0}>
+                      <AgentTrace
+                        steps={segment.steps}
+                        running={index() === live().segments.length - 1}
+                      />
+                    </Show>
+                    <Show when={segment.text}>
+                      <AgentMarkdown source={segment.text} />
+                    </Show>
+                  </div>
+                )}
+              </For>
+              <Show when={liveWaiting()}>
+                <p class="flex items-center gap-2 text-[10px] text-muted-foreground">
+                  <span>正在思考</span>
+                  <span class="tabular-nums">{elapsed().toFixed(1)}s</span>
+                  <span class="flex gap-1" aria-hidden="true">
+                    <For each={dots}>
+                      {(delay) => (
+                        <span
+                          class="h-1 w-1 animate-bounce rounded-full bg-current"
+                          style={{ "animation-delay": `${delay}ms` }}
+                        />
+                      )}
+                    </For>
+                  </span>
+                </p>
               </Show>
             </article>
           )}

@@ -77,7 +77,13 @@ impl<'a> Parser<'a> {
             return;
         }
 
+        let before = self.recorder.segment_count();
         self.recorder.thinking(text);
+        let new_segment = !self.sub_agent && self.recorder.segment_count() > before;
+
+        if new_segment {
+            self.emit("segment", "");
+        }
 
         if self.sub_agent {
             if let Some(mut step) = self.recorder.current_think_step() {
@@ -94,7 +100,12 @@ impl<'a> Parser<'a> {
             return;
         }
 
+        let before = self.recorder.segment_count();
         let closed = self.recorder.delta(text);
+
+        if !self.sub_agent && self.recorder.segment_count() > before {
+            self.emit("segment", "");
+        }
 
         if self.sub_agent {
             if let Some(step) = closed {

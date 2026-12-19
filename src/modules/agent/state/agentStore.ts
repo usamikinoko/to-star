@@ -11,9 +11,13 @@ import type {
   SendPromptConfig,
 } from "../types/agent.types";
 
-export type LiveTurn = {
+export type LiveSegment = {
   text: string;
   steps: AgentStep[];
+};
+
+export type LiveTurn = {
+  segments: LiveSegment[];
   startedAt: number;
 };
 
@@ -58,6 +62,17 @@ const toStep = (patch: Partial<AgentStep> & Pick<AgentStep, "id" | "kind">) => (
   startedAt: patch.startedAt ?? Date.now(),
   ...patch,
 }) as AgentStep;
+
+const updateCurrentSegment = (
+  current: LiveTurn,
+  updater: (segment: LiveSegment) => LiveSegment,
+): LiveTurn => {
+  const segments: LiveSegment[] =
+    current.segments.length > 0 ? [...current.segments] : [{ text: "", steps: [] }];
+  const index = segments.length - 1;
+  segments[index] = updater(segments[index]);
+  return { ...current, segments };
+};
 
 let liveSeq = 0;
 
@@ -128,7 +143,7 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
 
   const title = titleOf(body);
   const startedAt = Date.now();
-  setLiveMap((previous) => ({ ...previous, [id]: { text: "", steps: [], startedAt } }));
+  setLiveMap((previous) => ({ ...previous, [id]: { segments: [], startedAt } }));
   setFailures((previous) => ({ ...previous, [id]: null }));
   setSessions((previous) =>
     previous.map((item) =>
@@ -153,67 +168,83 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
     const result = await agentApi.sendMessage(
       { sessionId: id, text: body, ...config },
       {
+        onSegmentStart: () =>
+          patchLive(id, (current) => ({
+            ...current,
+            segments: [...current.segments, { text: "", steps: [] }],
+          })),
         onStep: (step) =>
-          patchLive(id, (current) => {
-            const key = step.agent?.id ?? null;
-            const closed = current.steps.map((item) =>
-              item.kind === "think" &&
-              item.status === "running" &&
-              (item.agent?.id ?? null) === key
-                ? { ...item, status: "done" as const, durationMs: Date.now() - item.startedAt }
-                : item,
-            );
-            const index = closed.findIndex((item) => item.id === step.id);
+          patchLive(id, (current) =>
+            updateCurrentSegment(current, (segment) => {
+              const key = step.agent?.id ?? null;
+              const closed = segment.steps.map((item) =>
+                item.kind === "think" &&
+                item.status === "running" &&
+                (item.agent?.id ?? null) === key
+                  ? { ...item, status: "done" as const, durationMs: Date.now() - item.startedAt }
+                  : item,
+              );
+              const index = closed.findIndex((item) => item.id === step.id);
 
-            if (index < 0) {
-              return { ...current, steps: [...closed, toStep(step)] };
-            }
+              if (index < 0) {
+                return { ...segment, steps: [...closed, toStep(step)] };
+              }
 
-            const steps = [...closed];
-            steps[index] = toStep(step);
-            return { ...current, steps };
-          }),
+              const steps = [...closed];
+              steps[index] = toStep(step);
+              return { ...segment, steps };
+            }),
+          ),
         onThinkDelta: (step, delta) =>
-          patchLive(id, (current) => {
-            const steps = [...current.steps];
-            const index = steps.findIndex((item) => item.id === step.id);
+          patchLive(id, (current) =>
+            updateCurrentSegment(current, (segment) => {
+              const steps = [...segment.steps];
+              const index = steps.findIndex((item) => item.id === step.id);
 
-            if (index >= 0) {
-              steps[index] = {
-                ...steps[index],
-                ...toStep(step),
-                detail: steps[index].detail + delta,
-              };
-              return { ...current, steps };
-            }
+              if (index >= 0) {
+                steps[index] = {
+                  ...steps[index],
+                  ...toStep(step),
+                  detail: steps[index].detail + delta,
+                };
+                return { ...segment, steps };
+              }
 
-            steps.push({ ...toStep(step), detail: delta });
-            return { ...current, steps };
-          }),
+              steps.push({ ...toStep(step), detail: delta });
+              return { ...segment, steps };
+            }),
+          ),
         onThinking: (delta) =>
-          patchLive(id, (current) => {
-            const steps = [...current.steps];
-            const last = steps[steps.length - 1];
-            const base = last?.kind === "think" && last.status === "running" ? last : liveThinkStep();
-            const next = { ...base, detail: base.detail + delta };
+          patchLive(id, (current) =>
+            updateCurrentSegment(current, (segment) => {
+              const steps = [...segment.steps];
+              const last = steps[steps.length - 1];
+              const base =
+                last?.kind === "think" && last.status === "running" && !last.agent
+                  ? last
+                  : liveThinkStep();
+              const next = { ...base, detail: base.detail + delta };
 
-            if (base === last) {
-              steps[steps.length - 1] = next;
-            } else {
-              steps.push(next);
-            }
+              if (base === last) {
+                steps[steps.length - 1] = next;
+              } else {
+                steps.push(next);
+              }
 
-            return { ...current, steps };
-          }),
+              return { ...segment, steps };
+            }),
+          ),
         onDelta: (delta) =>
-          patchLive(id, (current) => {
-            const steps = current.steps.map((step) =>
-              !step.agent && step.kind === "think" && step.status === "running"
-                ? { ...step, status: "done" as const, durationMs: Date.now() - step.startedAt }
-                : step,
-            );
-            return { ...current, text: current.text + delta, steps };
-          }),
+          patchLive(id, (current) =>
+            updateCurrentSegment(current, (segment) => {
+              const steps = segment.steps.map((step) =>
+                !step.agent && step.kind === "think" && step.status === "running"
+                  ? { ...step, status: "done" as const, durationMs: Date.now() - step.startedAt }
+                  : step,
+              );
+              return { ...segment, text: segment.text + delta, steps };
+            }),
+          ),
       },
     );
     clearLive(id);

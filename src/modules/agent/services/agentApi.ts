@@ -97,7 +97,9 @@ export const sendMessage = async (
       return;
     }
 
-    if (payload.type === "step" && payload.step) {
+    if (payload.type === "segment") {
+      handlers.onSegmentStart?.();
+    } else if (payload.type === "step" && payload.step) {
       handlers.onStep?.(payload.step);
     } else if (payload.type === "think-delta" && payload.step) {
       handlers.onThinkDelta?.(payload.step, payload.text);

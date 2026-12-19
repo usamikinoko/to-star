@@ -33,10 +33,16 @@ export type AgentUsage = {
   totalTokens: number;
 };
 
+export type AgentSegment = {
+  text: string;
+  steps: AgentStep[];
+};
+
 export type AgentMessage = {
   role: "user" | "assistant";
   text: string;
   steps?: AgentStep[] | null;
+  segments?: AgentSegment[] | null;
   usage?: AgentUsage | null;
   startedAt?: number | null;
   finishedAt?: number | null;
@@ -73,10 +79,11 @@ export type AgentStreamHandlers = {
   onDelta: (text: string) => void;
   onStep?: (step: AgentStep) => void;
   onThinkDelta?: (step: AgentStep, text: string) => void;
+  onSegmentStart?: () => void;
 };
 
 export type AgentStreamEvent = {
-  type: "delta" | "thinking" | "step" | "think-delta";
+  type: "delta" | "thinking" | "step" | "think-delta" | "segment";
   sessionId: string;
   text: string;
   step?: AgentStep | null;

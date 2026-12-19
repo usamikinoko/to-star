@@ -39,6 +39,35 @@ pub fn emit_step(app: &AppHandle, session_id: &str, step: AgentStep) {
     let _ = app.emit("agent-event", payload);
 }
 
+fn emit_segment(app: &AppHandle, session_id: &str) {
+    let payload = AgentStreamEvent {
+        kind: "segment".to_string(),
+        session_id: session_id.to_string(),
+        text: String::new(),
+        step: None,
+    };
+    let _ = app.emit("agent-event", payload);
+}
+
+fn start_main_tool(
+    app: &AppHandle,
+    session_id: &str,
+    recorder: &mut Recorder,
+    name: &str,
+    label: &str,
+    args: &Value,
+) -> AgentStep {
+    let before = recorder.segment_count();
+    let step = recorder.tool_started(name, label, args);
+
+    if recorder.segment_count() > before {
+        emit_segment(app, session_id);
+    }
+
+    emit_step(app, session_id, step.clone());
+    step
+}
+
 fn text_arg(args: &Value, key: &str) -> String {
     args.get(key)
         .and_then(Value::as_str)
@@ -232,8 +261,7 @@ pub async fn run_turns(
             let label = tools::label_of(&call.name);
 
             if call.name == "spawn_subagent" {
-                let step = recorder.tool_started(&call.name, &label, &args);
-                emit_step(app, session_id, step.clone());
+                let step = start_main_tool(app, session_id, recorder, &call.name, &label, &args);
                 let role = text_arg(&args, "name");
                 let task = text_arg(&args, "task");
                 let invalid = if !multi_agent_enabled {
@@ -305,8 +333,7 @@ pub async fn run_turns(
                 continue;
             }
 
-            let step = recorder.tool_started(&call.name, &label, &args);
-            emit_step(app, session_id, step.clone());
+            let step = start_main_tool(app, session_id, recorder, &call.name, &label, &args);
             let (ok, output) = tools::execute(&call, workspace, stop).await;
 
             if let Some(snapshot) = recorder.tool_finished(&step.id, ok, &output) {

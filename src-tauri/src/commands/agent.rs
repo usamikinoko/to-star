@@ -228,6 +228,7 @@ pub async fn send_message(
         role: "user".to_string(),
         text: text.clone(),
         steps: None,
+        segments: None,
         usage: None,
         started_at: Some(started_at),
         finished_at: None,

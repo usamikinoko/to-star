@@ -135,3 +135,9 @@
   "13:52":
     type: feat
     description: 增强思考链子 Agent 分组展示
+  "14:00":
+    type: feat
+    description: 支持多阶段思考与中间回复工作流
+  "14:02":
+    type: fix
+    description: 完善分段会话记忆与流式分段刷新

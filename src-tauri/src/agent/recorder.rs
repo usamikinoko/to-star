@@ -1,4 +1,6 @@
-use crate::agent::models::{AgentMessage, AgentStep, AgentStepAgent, AgentToolMeta, AgentUsage};
+use crate::agent::models::{
+    AgentMessage, AgentSegment, AgentStep, AgentStepAgent, AgentToolMeta, AgentUsage,
+};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const DETAIL_LIMIT: usize = 4_000;
@@ -22,9 +24,8 @@ pub fn clip_detail(text: &str) -> String {
 
 pub struct Recorder {
     started_at: u64,
-    text: String,
     round_text: String,
-    steps: Vec<AgentStep>,
+    segments: Vec<AgentSegment>,
     think_open: bool,
     think_started_at: u64,
     thinking_ms: u64,
@@ -49,9 +50,8 @@ impl Recorder {
     fn with_context(model: &str, id_prefix: &str, agent: Option<AgentStepAgent>) -> Self {
         Self {
             started_at: now_ms(),
-            text: String::new(),
             round_text: String::new(),
-            steps: Vec::new(),
+            segments: Vec::new(),
             think_open: false,
             think_started_at: 0,
             thinking_ms: 0,
@@ -67,6 +67,31 @@ impl Recorder {
 
     pub fn is_sub_agent(&self) -> bool {
         self.agent.is_some()
+    }
+
+    fn current_segment_mut(&mut self) -> &mut AgentSegment {
+        if self.segments.is_empty() {
+            self.segments.push(AgentSegment::default());
+        }
+
+        self.segments.last_mut().unwrap()
+    }
+
+    fn step_segment_mut(&mut self) -> &mut AgentSegment {
+        if self.segments.is_empty() {
+            self.segments.push(AgentSegment::default());
+            return self.segments.last_mut().unwrap();
+        }
+
+        if !self.segments.last().unwrap().text.is_empty() {
+            self.segments.push(AgentSegment::default());
+        }
+
+        self.segments.last_mut().unwrap()
+    }
+
+    pub fn segment_count(&self) -> usize {
+        self.segments.len()
     }
 
     fn flush_round_usage(&mut self) {
@@ -105,7 +130,7 @@ impl Recorder {
         let started_at = now_ms();
         self.think_open = true;
         self.think_started_at = started_at;
-        self.steps.push(AgentStep {
+        let step = AgentStep {
             id: format!("{}think-{}", self.id_prefix, self.think_seq),
             kind: "think".to_string(),
             title: "思考".to_string(),
@@ -115,7 +140,8 @@ impl Recorder {
             duration_ms: None,
             tool: None,
             agent: self.agent.clone(),
-        });
+        };
+        self.step_segment_mut().steps.push(step);
     }
 
     fn close_think(&mut self, status: &str) -> Option<AgentStep> {
@@ -126,7 +152,8 @@ impl Recorder {
         self.think_open = false;
         let duration = now_ms().saturating_sub(self.think_started_at);
         self.thinking_ms += duration;
-        let closed = self
+        let segment = self.segments.last_mut()?;
+        let closed = segment
             .steps
             .iter_mut()
             .rev()
@@ -140,10 +167,15 @@ impl Recorder {
     }
 
     pub fn current_think_step(&self) -> Option<AgentStep> {
-        self.steps
-            .iter()
-            .rev()
-            .find(|step| step.kind == "think" && step.status == "running")
+        self.segments
+            .last()
+            .and_then(|segment| {
+                segment
+                    .steps
+                    .iter()
+                    .rev()
+                    .find(|step| step.kind == "think" && step.status == "running")
+            })
             .cloned()
     }
 
@@ -155,6 +187,7 @@ impl Recorder {
         self.open_think();
 
         if let Some(step) = self
+            .current_segment_mut()
             .steps
             .iter_mut()
             .rev()
@@ -170,8 +203,8 @@ impl Recorder {
         }
 
         let closed = self.close_think("done");
-        self.text.push_str(delta);
         self.round_text.push_str(delta);
+        self.current_segment_mut().text.push_str(delta);
         closed
     }
 
@@ -193,19 +226,25 @@ impl Recorder {
             }),
             agent: self.agent.clone(),
         };
-        self.steps.push(step.clone());
+        self.step_segment_mut().steps.push(step.clone());
         step
     }
 
     pub fn tool_finished(&mut self, id: &str, ok: bool, detail: &str) -> Option<AgentStep> {
-        let step = self
-            .steps
-            .iter_mut()
-            .find(|step| step.id == id && step.kind == "tool")?;
-        step.status = if ok { "done" } else { "error" }.to_string();
-        step.detail = clip_detail(detail);
-        step.duration_ms = Some(now_ms().saturating_sub(step.started_at));
-        Some(step.clone())
+        for segment in &mut self.segments {
+            if let Some(step) = segment
+                .steps
+                .iter_mut()
+                .find(|step| step.id == id && step.kind == "tool")
+            {
+                step.status = if ok { "done" } else { "error" }.to_string();
+                step.detail = clip_detail(detail);
+                step.duration_ms = Some(now_ms().saturating_sub(step.started_at));
+                return Some(step.clone());
+            }
+        }
+
+        None
     }
 
     pub fn merge_usage(&mut self, incoming: &AgentUsage) {
@@ -217,7 +256,7 @@ impl Recorder {
     }
 
     pub fn absorb(&mut self, steps: Vec<AgentStep>, usage: AgentUsage, thinking_ms: u64) {
-        self.steps.extend(steps);
+        self.step_segment_mut().steps.extend(steps);
         self.usage.input = self.usage.input.saturating_add(usage.input);
         self.usage.output = self.usage.output.saturating_add(usage.output);
         self.usage.cache_read = self.usage.cache_read.saturating_add(usage.cache_read);
@@ -227,11 +266,31 @@ impl Recorder {
     }
 
     pub fn is_empty(&self) -> bool {
-        let has_steps = self
-            .steps
+        let has_steps = self.segments.iter().any(|segment| {
+            segment
+                .steps
+                .iter()
+                .any(|step| step.kind == "tool" || !step.detail.trim().is_empty())
+        });
+        let has_text = self
+            .segments
             .iter()
-            .any(|step| step.kind == "tool" || !step.detail.trim().is_empty());
-        self.text.trim().is_empty() && !has_steps
+            .any(|segment| !segment.text.trim().is_empty());
+        !has_steps && !has_text
+    }
+
+    fn mark_failed_step(&mut self) {
+        for segment in self.segments.iter_mut().rev() {
+            if let Some(step) = segment
+                .steps
+                .iter_mut()
+                .rev()
+                .find(|step| step.status == "running")
+            {
+                step.status = "error".to_string();
+                return;
+            }
+        }
     }
 
     pub fn finish(mut self, stopped: bool, failed: bool) -> AgentMessage {
@@ -247,40 +306,63 @@ impl Recorder {
             };
             let _ = self.close_think(status);
         } else if failed {
-            if let Some(step) = self
-                .steps
-                .iter_mut()
-                .rev()
-                .find(|step| step.status == "running")
-            {
-                step.status = "error".to_string();
-            }
+            self.mark_failed_step();
         }
 
-        for step in &mut self.steps {
-            if step.kind == "tool" && step.status == "running" {
-                step.status = if stopped {
-                    "aborted".to_string()
-                } else {
-                    "error".to_string()
-                };
-                step.duration_ms = Some(now_ms().saturating_sub(step.started_at));
+        for segment in &mut self.segments {
+            for step in &mut segment.steps {
+                if step.kind == "tool" && step.status == "running" {
+                    step.status = if stopped {
+                        "aborted".to_string()
+                    } else {
+                        "error".to_string()
+                    };
+                    step.duration_ms = Some(now_ms().saturating_sub(step.started_at));
+                }
             }
         }
 
         let finished_at = now_ms();
         self.usage.total_tokens =
             self.usage.input + self.usage.output + self.usage.cache_read + self.usage.cache_write;
-        let steps: Vec<AgentStep> = self
-            .steps
-            .into_iter()
-            .filter(|step| step.kind == "tool" || !step.detail.trim().is_empty())
+        let mut clean_segments: Vec<AgentSegment> = Vec::new();
+
+        for mut segment in self.segments {
+            segment
+                .steps
+                .retain(|step| step.kind == "tool" || !step.detail.trim().is_empty());
+            let text = segment.text.trim().to_string();
+
+            if segment.steps.is_empty() && text.is_empty() {
+                continue;
+            }
+
+            clean_segments.push(AgentSegment {
+                text,
+                steps: segment.steps,
+            });
+        }
+
+        let steps: Vec<AgentStep> = clean_segments
+            .iter()
+            .flat_map(|segment| segment.steps.iter().cloned())
             .collect();
+        let text = clean_segments
+            .iter()
+            .rev()
+            .find(|segment| !segment.text.is_empty())
+            .map(|segment| segment.text.clone())
+            .unwrap_or_default();
 
         AgentMessage {
             role: "assistant".to_string(),
-            text: self.text.trim().to_string(),
+            text,
             steps: if steps.is_empty() { None } else { Some(steps) },
+            segments: if clean_segments.is_empty() {
+                None
+            } else {
+                Some(clean_segments)
+            },
             usage: Some(self.usage),
             started_at: Some(self.started_at),
             finished_at: Some(finished_at),
