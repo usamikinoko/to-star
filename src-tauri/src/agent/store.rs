@@ -43,12 +43,13 @@ fn session_file(directory: &Path) -> PathBuf {
     directory.join(SESSION_FILE)
 }
 
-fn summary_of(session: &AgentSession) -> AgentSessionSummary {
+pub fn summary_of(session: &AgentSession) -> AgentSessionSummary {
     AgentSessionSummary {
         id: session.id.clone(),
         title: session.title.clone(),
         updated_at: session.updated_at,
         workspace: session.workspace.clone(),
+        archived: session.archived,
     }
 }
 
@@ -148,6 +149,7 @@ pub fn create_session(app: &AppHandle) -> Result<AgentSessionSummary, String> {
         messages: Vec::new(),
         workspace: directory.to_string_lossy().into_owned(),
         last_config: None,
+        archived: false,
     };
     write_session_file(&session_file(&directory), &session)?;
     Ok(summary_of(&session))
@@ -189,6 +191,24 @@ pub fn rename_session(
 
     let mut session = read_session_file(&path)?;
     session.title = trimmed.chars().take(80).collect();
+    write_session_file(&path, &session)?;
+    Ok(summary_of(&session))
+}
+
+pub fn set_session_archived(
+    app: &AppHandle,
+    id: &str,
+    archived: bool,
+) -> Result<AgentSessionSummary, String> {
+    let directory = session_dir(app, id)?;
+    let path = session_file(&directory);
+
+    if !path.is_file() {
+        return Err(format!("未找到会话：{id}"));
+    }
+
+    let mut session = read_session_file(&path)?;
+    session.archived = archived;
     write_session_file(&path, &session)?;
     Ok(summary_of(&session))
 }

@@ -34,48 +34,68 @@ const fallbackAgent = (spawn: AgentStep): AgentStepAgentMeta => {
 };
 
 const groupSteps = (steps: AgentStep[]) => {
-  const groups: TraceGroup[] = [];
-  let index = 0;
+  const agentSteps = new Map<
+    string,
+    { agent: AgentStepAgentMeta; steps: AgentStep[] }
+  >();
 
-  while (index < steps.length) {
-    const step = steps[index];
-
-    if (step.kind === "tool" && step.tool?.name === "spawn_subagent") {
-      const children: AgentStep[] = [];
-      let cursor = index + 1;
-
-      while (cursor < steps.length && steps[cursor].agent) {
-        children.push(steps[cursor]);
-        cursor += 1;
-      }
-
-      groups.push({
-        type: "delegation",
-        spawn: step,
-        agent: children[0]?.agent ?? fallbackAgent(step),
-        steps: children,
-      });
-      index = cursor;
+  for (const step of steps) {
+    if (!step.agent) {
       continue;
     }
 
-    if (step.agent) {
-      const agent = step.agent;
-      const children: AgentStep[] = [];
-      let cursor = index;
+    const key = step.agent.id || step.agent.name;
+    const entry = agentSteps.get(key);
 
-      while (cursor < steps.length && steps[cursor].agent?.id === agent.id) {
-        children.push(steps[cursor]);
-        cursor += 1;
+    if (entry) {
+      entry.steps.push(step);
+    } else {
+      agentSteps.set(key, { agent: step.agent, steps: [step] });
+    }
+  }
+
+  const used = new Set<string>();
+  const groups: TraceGroup[] = [];
+
+  for (const step of steps) {
+    if (step.agent) {
+      continue;
+    }
+
+    if (step.kind === "tool" && step.tool?.name === "spawn_subagent") {
+      const preferred = step.delegationId
+        ? (agentSteps.has(step.delegationId) ? step.delegationId : undefined)
+        : Array.from(agentSteps.keys()).find((item) => !used.has(item));
+      const key = preferred;
+      const entry = key ? agentSteps.get(key) : undefined;
+
+      if (key && entry) {
+        used.add(key);
+        groups.push({
+          type: "delegation",
+          spawn: step,
+          agent: entry.agent,
+          steps: entry.steps,
+        });
+      } else {
+        groups.push({
+          type: "delegation",
+          spawn: step,
+          agent: fallbackAgent(step),
+          steps: [],
+        });
       }
 
-      groups.push({ type: "delegation", spawn: null, agent, steps: children });
-      index = cursor;
       continue;
     }
 
     groups.push({ type: "step", step });
-    index += 1;
+  }
+
+  for (const [key, entry] of agentSteps) {
+    if (!used.has(key)) {
+      groups.push({ type: "delegation", spawn: null, agent: entry.agent, steps: entry.steps });
+    }
   }
 
   return groups;
@@ -236,6 +256,15 @@ export const AgentTrace = (props: AgentTraceProps) => {
               const status = () => groupStatus(group);
               const task = () => group.agent.task?.trim() ?? "";
               const result = () => group.spawn?.detail.trim() ?? "";
+              const dependsOn = () => {
+                const raw = group.spawn?.tool?.args?.depends_on;
+                return Array.isArray(raw)
+                  ? raw.filter(
+                      (item): item is string =>
+                        typeof item === "string" && item.trim().length > 0,
+                    )
+                  : [];
+              };
 
               return (
                 <li class="overflow-hidden rounded-[4px] border border-border bg-card">
@@ -285,6 +314,14 @@ export const AgentTrace = (props: AgentTraceProps) => {
                           <p class="whitespace-pre-wrap break-words text-[11px] leading-5 text-foreground/80">
                             {task()}
                           </p>
+                          <Show when={dependsOn().length > 0}>
+                            <div class="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                              <span class="shrink-0 font-medium">依赖</span>
+                              <span class="min-w-0 truncate font-mono">
+                                {dependsOn().join(" → ")}
+                              </span>
+                            </div>
+                          </Show>
                         </div>
                       </Show>
                       <div class="flex flex-col gap-0.5">

@@ -15,6 +15,8 @@ export type BrowserStreamParams = {
   model: ModelConfig;
   thinkingLevel: string;
   messages: BrowserChatMessage[];
+  limits: { maxOutputTokens: number; promptCache: boolean };
+  cacheKey: string;
   signal: AbortSignal;
   onThinking: (text: string) => void;
   onDelta: (text: string) => void;
@@ -55,7 +57,8 @@ const handleChatDelta = (
 export const streamBrowserChat = async (
   params: BrowserStreamParams,
 ): Promise<BrowserStreamResult> => {
-  const { provider, model, thinkingLevel, messages, signal, onThinking, onDelta } = params;
+  const { provider, model, thinkingLevel, messages, limits, cacheKey, signal, onThinking, onDelta } =
+    params;
   let text = "";
   let thinking = "";
   const usage = emptyUsage();
@@ -222,7 +225,15 @@ export const streamBrowserChat = async (
   };
 
   try {
-    const response = await openBrowserStream(provider, model, thinkingLevel, messages, signal);
+    const response = await openBrowserStream(
+      provider,
+      model,
+      thinkingLevel,
+      messages,
+      limits,
+      cacheKey,
+      signal,
+    );
     const contentType = response.headers.get("content-type") ?? "";
 
     if (!response.body || !contentType.includes("text/event-stream")) {

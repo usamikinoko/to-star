@@ -77,6 +77,27 @@ export const AgentTurnUsage = (props: AgentTurnUsageProps) => {
             本轮 Token 用量
           </div>
           <dl class="flex flex-col gap-1.5 px-3 pb-3 text-[11px] text-muted-foreground">
+            <Show when={props.message.context}>
+              {(context) => (
+                <div class="flex flex-col gap-1.5 border-b border-border/70 pb-1.5">
+                  <div class="flex items-center justify-between gap-6">
+                    <dt>上下文估算</dt>
+                    <dd class="tabular-nums text-foreground/85">
+                      {formatCompact(context().estimatedTokens)} /{" "}
+                      {formatCompact(context().budgetTokens)}
+                    </dd>
+                  </div>
+                  <div class="flex items-center justify-between gap-6">
+                    <dt>历史裁剪</dt>
+                    <dd class="tabular-nums text-foreground/85">
+                      {context().trimmedMessages > 0 ? `${context().trimmedMessages} 条` : "无"}
+                      {" · "}
+                      {context().strategy === "recent" ? "仅保留最近" : "摘要压缩"}
+                    </dd>
+                  </div>
+                </div>
+              )}
+            </Show>
             <div class="flex items-center justify-between gap-6">
               <dt>输入（未缓存）</dt>
               <dd class="tabular-nums text-foreground/85">

@@ -6,6 +6,7 @@ mod providers;
 mod shortcuts;
 mod storage;
 
+use agent::security::ApprovalState;
 use agent::state::GenerationState;
 use commands::extensions::ExtensionState;
 use storage::repository::StoreState;
@@ -14,6 +15,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(StoreState::default())
         .manage(GenerationState::default())
+        .manage(ApprovalState::default())
         .manage(ExtensionState::default())
         .invoke_handler(tauri::generate_handler![
             commands::shortcuts::get_shortcut_bindings,
@@ -34,6 +36,9 @@ pub fn run() {
             commands::agent::delete_session,
             commands::agent::reveal_session,
             commands::agent::rename_session,
+            commands::agent::set_session_archived,
+            commands::agent::export_session,
+            commands::agent::import_session,
             commands::agent::undo_session_turn,
             commands::agent::stop_generation,
             commands::agent::send_message,
@@ -46,6 +51,12 @@ pub fn run() {
             commands::clipboard::clipboard_read,
             commands::multi_agent::get_multi_agent_config,
             commands::multi_agent::save_multi_agent_config,
+            commands::context::get_context_config,
+            commands::context::save_context_config,
+            commands::security::get_tool_security_config,
+            commands::security::save_tool_security_config,
+            commands::security::save_workspace_policy,
+            commands::security::resolve_approval,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

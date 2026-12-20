@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { ContextMenu } from "@/shared/ui/context-menu";
 import { PlusIcon } from "@/shared/ui/icons/ActionIcons";
+import { ArchiveIcon, UploadIcon } from "@/shared/ui/icons/AgentIcons";
 import { SearchField } from "@/shared/ui/search-field";
 import { writeClipboardText } from "@/shared/lib/clipboard";
 import * as agentApi from "../services/agentApi";
@@ -22,6 +23,9 @@ type AgentSidebarProps = {
   onReveal: (id: string) => void;
   onRequestRename: (session: AgentSessionSummary) => void;
   onRequestDelete: (session: AgentSessionSummary) => void;
+  onExport: (session: AgentSessionSummary) => void;
+  onArchive: (session: AgentSessionSummary, archived: boolean) => void;
+  onRequestImport: () => void;
 };
 
 type MenuState = {
@@ -36,15 +40,25 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
   const [results, setResults] = createSignal<AgentSessionSummary[] | null>(null);
   const [searching, setSearching] = createSignal(false);
   const [menu, setMenu] = createSignal<MenuState | null>(null);
+  const [showArchived, setShowArchived] = createSignal(false);
   let searchSeq = 0;
 
   const keyword = () => query().trim();
+  const activeSessions = createMemo(() =>
+    props.sessions.filter((session) => !session.archived),
+  );
+  const archivedSessions = createMemo(() =>
+    props.sessions.filter((session) => Boolean(session.archived)),
+  );
+  const baseSessions = () => (showArchived() ? archivedSessions() : activeSessions());
   const visibleSessions = createMemo(() => {
     if (!keyword()) {
-      return props.sessions;
+      return baseSessions();
     }
 
-    return results() ?? [];
+    return (results() ?? []).filter(
+      (session) => Boolean(session.archived) === showArchived(),
+    );
   });
 
   createEffect(
@@ -136,8 +150,41 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
         />
       </div>
 
-      <div class="px-3 pb-1 pt-1 text-[11px] font-medium text-muted-foreground">
-        历史会话
+      <div class="flex items-center justify-between gap-2 px-3 pb-1 pt-1">
+        <span class="text-[11px] font-medium text-muted-foreground">
+          {showArchived() ? `已归档 ${archivedSessions().length}` : "历史会话"}
+        </span>
+        <div class="flex items-center gap-0.5">
+          <Show when={!showArchived()}>
+            <button
+              type="button"
+              aria-label="导入会话"
+              title="导入会话"
+              class="flex h-6 w-6 items-center justify-center rounded-[3px] text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+              onClick={() => props.onRequestImport()}
+            >
+              <UploadIcon class="h-3.5 w-3.5" />
+            </button>
+          </Show>
+          <button
+            type="button"
+            aria-label={showArchived() ? "返回历史会话" : "查看已归档会话"}
+            title={showArchived() ? "返回历史会话" : "查看已归档会话"}
+            aria-pressed={showArchived()}
+            class={cn(
+              "flex h-6 items-center gap-1 rounded-[3px] px-1.5 text-[11px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
+              showArchived()
+                ? "bg-accent text-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+            onClick={() => setShowArchived((value) => !value)}
+          >
+            <ArchiveIcon class="h-3.5 w-3.5" />
+            <Show when={archivedSessions().length > 0}>
+              <span>{archivedSessions().length}</span>
+            </Show>
+          </button>
+        </div>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2" role="list">
@@ -173,10 +220,14 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
           )}
         </For>
         <Show
-          when={props.sessions.length > 0 && !searching() && visibleSessions().length === 0}
+          when={
+            visibleSessions().length === 0 &&
+            !searching() &&
+            (showArchived() || props.sessions.length > 0)
+          }
         >
           <div class="flex h-16 items-center justify-center text-xs text-muted-foreground">
-            无匹配会话
+            {showArchived() && !keyword() ? "暂无已归档会话" : "无匹配会话"}
           </div>
         </Show>
       </div>
@@ -188,14 +239,31 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
             y={current().y}
             onClose={() => setMenu(null)}
             items={[
-              {
-                label: "重命名",
-                onSelect: () => props.onRequestRename(current().session),
-              },
+              ...(current().session.archived
+                ? []
+                : [
+                    {
+                      label: "重命名",
+                      onSelect: () => props.onRequestRename(current().session),
+                    },
+                  ]),
               {
                 label: "复制对话",
                 onSelect: () => void copyConversation(current().session),
               },
+              {
+                label: "导出会话",
+                onSelect: () => props.onExport(current().session),
+              },
+              current().session.archived
+                ? {
+                    label: "恢复会话",
+                    onSelect: () => props.onArchive(current().session, false),
+                  }
+                : {
+                    label: "归档会话",
+                    onSelect: () => props.onArchive(current().session, true),
+                  },
               {
                 label: "打开文件夹",
                 onSelect: () => props.onReveal(current().session.id),

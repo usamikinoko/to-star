@@ -1,7 +1,9 @@
 import { isTauriRuntime } from "@/shared/lib/backend";
 import type {
+  AgentApprovalRequest,
   AgentMessage,
   AgentSession,
+  AgentSessionExport,
   AgentSessionSummary,
   AgentStreamEvent,
   AgentStreamHandlers,
@@ -11,15 +13,19 @@ import type {
 import {
   createBrowserAgentSession,
   deleteBrowserAgentSession,
+  exportBrowserAgentSession,
   getBrowserAgentSession,
+  importBrowserAgentSession,
   listBrowserAgentSessions,
   renameBrowserAgentSession,
   searchBrowserAgentSessions,
   sendBrowserAgentMessage,
+  setBrowserAgentSessionArchived,
   stopBrowserAgentSession,
   undoBrowserAgentSessionTurn,
 } from "./browserAgent";
 import { revealBrowserSession } from "./browserSessions";
+import { handleApprovalRequest } from "./approvalService";
 
 const fallback = async <T>(action: () => T | Promise<T>): Promise<T> => action();
 
@@ -72,6 +78,27 @@ export const renameSession = (id: string, title: string) =>
       )
     : fallback(() => renameBrowserAgentSession(id, title));
 
+export const setSessionArchived = (id: string, archived: boolean) =>
+  isTauriRuntime()
+    ? import("@tauri-apps/api/core").then(({ invoke }) =>
+        invoke<AgentSessionSummary>("set_session_archived", { id, archived }),
+      )
+    : fallback(() => setBrowserAgentSessionArchived(id, archived));
+
+export const exportSession = (id: string) =>
+  isTauriRuntime()
+    ? import("@tauri-apps/api/core").then(({ invoke }) =>
+        invoke<AgentSessionExport>("export_session", { id }),
+      )
+    : fallback(() => exportBrowserAgentSession(id));
+
+export const importSession = (payload: string) =>
+  isTauriRuntime()
+    ? import("@tauri-apps/api/core").then(({ invoke }) =>
+        invoke<AgentSessionSummary>("import_session", { payload }),
+      )
+    : fallback(() => importBrowserAgentSession(payload));
+
 export const undoSessionTurn = (id: string, index: number) =>
   isTauriRuntime()
     ? import("@tauri-apps/api/core").then(({ invoke }) =>
@@ -98,7 +125,7 @@ export const sendMessage = async (
     import("@tauri-apps/api/core"),
     import("@tauri-apps/api/event"),
   ]);
-  const unlisten = await listen<AgentStreamEvent>("agent-event", (event) => {
+  const unlistenEvent = await listen<AgentStreamEvent>("agent-event", (event) => {
     const payload = event.payload;
 
     if (payload.sessionId !== request.sessionId) {
@@ -125,11 +152,19 @@ export const sendMessage = async (
       handlers.onDelta(payload.text);
     }
   });
+  const unlistenApproval = await listen<AgentApprovalRequest>("agent-approval", (event) => {
+    if (event.payload.sessionId !== request.sessionId) {
+      return;
+    }
+
+    void handleApprovalRequest(event.payload);
+  });
 
   try {
     return await invoke<SendMessageResult>("send_message", { request });
   } finally {
-    unlisten();
+    unlistenEvent();
+    unlistenApproval();
   }
 };
 

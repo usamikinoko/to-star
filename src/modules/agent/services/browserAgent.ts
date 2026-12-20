@@ -1,4 +1,9 @@
 import { listProviders } from "@/modules/providers/services/providerService";
+import {
+  buildContextWindow,
+  resolveOutputTokens,
+} from "@/modules/context/utils/contextWindow";
+import { readStoredContextConfig } from "@/modules/context/services/contextService";
 import type {
   AgentMessage,
   AgentStep,
@@ -9,90 +14,26 @@ import type {
 import {
   createBrowserSession,
   deleteBrowserSession,
+  exportBrowserSession,
   getBrowserSession,
+  importBrowserSession,
   listBrowserSessions,
   readBrowserSession,
   renameBrowserSession,
   saveBrowserSession,
   searchBrowserSessions,
+  setBrowserSessionArchived,
   undoBrowserSessionTurn,
 } from "./browserSessions";
-import { streamBrowserChat, type BrowserChatMessage } from "./browserStream";
+import { streamBrowserChat } from "./browserStream";
 
-const SUMMARY_PREFIX = "[较早对话的摘要]";
-const WINDOW_CHARS = 36_000;
-const MIN_RECENT = 8;
-const SUMMARY_LIMIT = 1_800;
-const LINE_LIMIT = 140;
 const TITLE_LIMIT = 40;
 
 const controllers = new Map<string, AbortController>();
 
-const roleOf = (message: AgentMessage) => (message.role === "user" ? "用户" : "助手");
-
 const titleOf = (text: string) => {
   const line = text.trim().split("\n")[0]?.trim() ?? "";
   return line.slice(0, TITLE_LIMIT);
-};
-
-const windowMessages = (messages: AgentMessage[]): BrowserChatMessage[] => {
-  const toChat = (message: AgentMessage): BrowserChatMessage => ({
-    role: message.role,
-    content: message.text,
-  });
-
-  if (messages.length <= MIN_RECENT) {
-    return messages.map(toChat);
-  }
-
-  let used = 0;
-  let split = messages.length;
-
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const cost = messages[index].text.length + 40;
-
-    if (used + cost > WINDOW_CHARS && messages.length - index >= MIN_RECENT) {
-      split = index + 1;
-      break;
-    }
-
-    used += cost;
-    split = index;
-  }
-
-  if (split <= 0) {
-    return messages.map(toChat);
-  }
-
-  const lines: string[] = [];
-  let summaryUsed = 0;
-
-  for (let index = split - 1; index >= 0; index--) {
-    const compact = messages[index].text.replace(/\s+/g, " ").trim();
-
-    if (!compact) {
-      continue;
-    }
-
-    const clipped =
-      compact.length > LINE_LIMIT ? `${compact.slice(0, LINE_LIMIT)}…` : compact;
-    const line = `${roleOf(messages[index])}：${clipped}`;
-
-    if (summaryUsed + line.length > SUMMARY_LIMIT) {
-      break;
-    }
-
-    lines.unshift(line);
-    summaryUsed += line.length;
-  }
-
-  const recent = messages.slice(split).map(toChat);
-
-  if (lines.length === 0) {
-    return recent;
-  }
-
-  return [{ role: "user", content: `${SUMMARY_PREFIX}\n${lines.join("\n")}` }, ...recent];
 };
 
 const sendBrowserMessage = async (
@@ -134,6 +75,13 @@ const sendBrowserMessage = async (
   session.updatedAt = sentAt;
   saveBrowserSession(session);
 
+  const config = readStoredContextConfig();
+  const context = buildContextWindow(
+    session.messages,
+    model.contextWindow ?? 0,
+    model.maxOutputTokens ?? 0,
+    config,
+  );
   const controller = new AbortController();
   controllers.set(request.sessionId, controller);
 
@@ -143,7 +91,12 @@ const sendBrowserMessage = async (
     provider,
     model,
     thinkingLevel: request.thinkingLevel,
-    messages: windowMessages(session.messages),
+    messages: context.messages,
+    limits: {
+      maxOutputTokens: resolveOutputTokens(model.maxOutputTokens ?? 0, config),
+      promptCache: config.promptCache,
+    },
+    cacheKey: session.id,
     signal: controller.signal,
     onThinking: handlers.onThinking,
     onDelta: (delta) => {
@@ -186,6 +139,7 @@ const sendBrowserMessage = async (
       thinkingMs,
       model: model.id,
       stopped: result.stopped,
+      context: context.info,
     };
 
     const latest = readBrowserSession(request.sessionId);
@@ -219,6 +173,13 @@ export const deleteBrowserAgentSession = (id: string) => {
 
 export const renameBrowserAgentSession = (id: string, title: string) =>
   renameBrowserSession(id, title);
+
+export const setBrowserAgentSessionArchived = (id: string, archived: boolean) =>
+  setBrowserSessionArchived(id, archived);
+
+export const exportBrowserAgentSession = (id: string) => exportBrowserSession(id);
+
+export const importBrowserAgentSession = (payload: string) => importBrowserSession(payload);
 
 export const undoBrowserAgentSessionTurn = (id: string, index: number) =>
   undoBrowserSessionTurn(id, index);

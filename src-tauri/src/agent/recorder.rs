@@ -1,26 +1,9 @@
 use crate::agent::models::{
-    AgentMessage, AgentSegment, AgentStep, AgentStepAgent, AgentToolMeta, AgentUsage,
+    AgentContextInfo, AgentMessage, AgentSegment, AgentStep, AgentStepAgent, AgentToolMeta,
+    AgentUsage,
 };
-use std::time::{SystemTime, UNIX_EPOCH};
+pub use crate::agent::util::{clip_detail, now_ms};
 
-const DETAIL_LIMIT: usize = 4_000;
-
-pub fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as u64)
-        .unwrap_or_default()
-}
-
-pub fn clip_detail(text: &str) -> String {
-    if text.chars().count() <= DETAIL_LIMIT {
-        return text.to_string();
-    }
-
-    let mut clipped: String = text.chars().take(DETAIL_LIMIT).collect();
-    clipped.push_str("\n…（已截断）");
-    clipped
-}
 #[derive(Clone)]
 pub struct Recorder {
     started_at: u64,
@@ -37,6 +20,7 @@ pub struct Recorder {
     id_prefix: String,
     agent: Option<AgentStepAgent>,
     progress: usize,
+    context: Option<AgentContextInfo>,
 }
 
 impl Recorder {
@@ -63,7 +47,12 @@ impl Recorder {
             id_prefix: id_prefix.to_string(),
             agent,
             progress: 0,
+            context: None,
         }
+    }
+
+    pub fn set_context(&mut self, info: AgentContextInfo) {
+        self.context = Some(info);
     }
 
     pub fn is_sub_agent(&self) -> bool {
@@ -162,6 +151,7 @@ impl Recorder {
             duration_ms: None,
             tool: None,
             agent: self.agent.clone(),
+            delegation_id: None,
         };
         self.step_segment_mut().steps.push(step);
     }
@@ -233,6 +223,26 @@ impl Recorder {
     }
 
     pub fn tool_started(&mut self, name: &str, label: &str, args: &serde_json::Value) -> AgentStep {
+        self.tool_started_with(name, label, args, None)
+    }
+
+    pub fn tool_started_delegated(
+        &mut self,
+        name: &str,
+        label: &str,
+        args: &serde_json::Value,
+        delegation_id: &str,
+    ) -> AgentStep {
+        self.tool_started_with(name, label, args, Some(delegation_id.to_string()))
+    }
+
+    fn tool_started_with(
+        &mut self,
+        name: &str,
+        label: &str,
+        args: &serde_json::Value,
+        delegation_id: Option<String>,
+    ) -> AgentStep {
         let _ = self.close_think("done");
         self.tool_seq += 1;
         let step = AgentStep {
@@ -249,6 +259,7 @@ impl Recorder {
                 args: args.clone(),
             }),
             agent: self.agent.clone(),
+            delegation_id,
         };
         self.step_segment_mut().steps.push(step.clone());
         step
@@ -278,7 +289,6 @@ impl Recorder {
         self.round_usage.cache_write = self.round_usage.cache_write.max(incoming.cache_write);
         self.round_usage.reasoning = self.round_usage.reasoning.max(incoming.reasoning);
     }
-
     pub fn absorb(&mut self, steps: Vec<AgentStep>, usage: AgentUsage, thinking_ms: u64) {
         self.step_segment_mut().steps.extend(steps);
         self.usage.input = self.usage.input.saturating_add(usage.input);
@@ -288,7 +298,6 @@ impl Recorder {
         self.usage.reasoning = self.usage.reasoning.saturating_add(usage.reasoning);
         self.thinking_ms = self.thinking_ms.saturating_add(thinking_ms);
     }
-
     pub fn is_empty(&self) -> bool {
         let has_steps = self.segments.iter().any(|segment| {
             segment
@@ -302,7 +311,6 @@ impl Recorder {
             .any(|segment| !segment.text.trim().is_empty());
         !has_steps && !has_text
     }
-
     fn mark_failed_step(&mut self) {
         for segment in self.segments.iter_mut().rev() {
             if let Some(step) = segment
@@ -316,10 +324,8 @@ impl Recorder {
             }
         }
     }
-
     pub fn finish(mut self, stopped: bool, failed: bool) -> AgentMessage {
         self.flush_round_usage();
-
         if self.think_open {
             let status = if stopped {
                 "aborted"
@@ -332,7 +338,6 @@ impl Recorder {
         } else if failed {
             self.mark_failed_step();
         }
-
         for segment in &mut self.segments {
             for step in &mut segment.steps {
                 if step.kind == "tool" && step.status == "running" {
@@ -345,28 +350,23 @@ impl Recorder {
                 }
             }
         }
-
         let finished_at = now_ms();
         self.usage.total_tokens =
             self.usage.input + self.usage.output + self.usage.cache_read + self.usage.cache_write;
         let mut clean_segments: Vec<AgentSegment> = Vec::new();
-
         for mut segment in self.segments {
             segment
                 .steps
                 .retain(|step| step.kind == "tool" || !step.detail.trim().is_empty());
             let text = segment.text.trim().to_string();
-
             if segment.steps.is_empty() && text.is_empty() {
                 continue;
             }
-
             clean_segments.push(AgentSegment {
                 text,
                 steps: segment.steps,
             });
         }
-
         let steps: Vec<AgentStep> = clean_segments
             .iter()
             .flat_map(|segment| segment.steps.iter().cloned())
@@ -377,7 +377,6 @@ impl Recorder {
             .find(|segment| !segment.text.is_empty())
             .map(|segment| segment.text.clone())
             .unwrap_or_default();
-
         AgentMessage {
             role: "assistant".to_string(),
             text,
@@ -394,6 +393,7 @@ impl Recorder {
             thinking_ms: Some(self.thinking_ms),
             model: Some(self.model),
             stopped,
+            context: self.context,
         }
     }
 }

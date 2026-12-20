@@ -1,12 +1,13 @@
 use crate::agent::events::emit_step;
 use crate::agent::memory::ChatMessage;
-use crate::agent::models::{AgentStep, AgentStepAgent, AgentUsage};
+use crate::agent::models::{AgentStep, AgentStepAgent, AgentUsage, RequestLimits};
 use crate::agent::protocol;
 use crate::agent::recorder::Recorder;
+use crate::agent::security::{ApprovalState, Authorization, authorize};
 use crate::agent::system::SUBAGENT_PROMPT;
 use crate::agent::tools::{self, web::WebSearchState};
 use crate::agent::{MAX_SUBAGENT_STEPS, MAX_TOOL_CALLS_PER_ROUND};
-use crate::storage::models::{ModelConfig, ProviderConfig};
+use crate::storage::models::{ModelConfig, ProviderConfig, ToolPolicy};
 use tauri::AppHandle;
 use tokio::sync::watch;
 
@@ -17,6 +18,7 @@ pub struct SubAgentRuntime {
     pub provider: ProviderConfig,
     pub model: ModelConfig,
     pub thinking_level: String,
+    pub limits: RequestLimits,
 }
 
 pub struct SubAgentOutcome {
@@ -51,6 +53,8 @@ pub async fn run_subagent(
     max_steps: usize,
     stop: &mut watch::Receiver<bool>,
     search_state: &WebSearchState,
+    policy: &ToolPolicy,
+    approvals: &ApprovalState,
 ) -> SubAgentOutcome {
     let limit = max_steps.min(MAX_SUBAGENT_STEPS);
     let id = format!("sub-{index}");
@@ -85,6 +89,7 @@ pub async fn run_subagent(
             &mut recorder,
             &worker_tools,
             SUBAGENT_PROMPT,
+            &runtime.limits,
         )
         .await;
 
@@ -141,7 +146,17 @@ pub async fn run_subagent(
             let label = tools::label_of(&call.name);
             let step = recorder.tool_started(&call.name, &label, &args);
             emit_step(app, session_id, step.clone());
-            let (ok, output) = tools::execute(&call, workspace, stop, search_state).await;
+            let (ok, output) =
+                match authorize(app, session_id, policy, &call, &args, approvals, stop).await {
+                    Authorization::Allowed => {
+                        tools::execute(&call, workspace, stop, search_state).await
+                    }
+                    Authorization::Stopped => {
+                        stopped = true;
+                        break;
+                    }
+                    Authorization::Denied(reason) => (false, format!("工具权限受限：{reason}")),
+                };
 
             if let Some(snapshot) = recorder.tool_finished(&step.id, ok, &output) {
                 emit_step(app, session_id, snapshot);

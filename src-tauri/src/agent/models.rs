@@ -45,6 +45,24 @@ pub struct AgentStep {
     pub tool: Option<AgentToolMeta>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<AgentStepAgent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delegation_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct RequestLimits {
+    pub max_output_tokens: u64,
+    pub prompt_cache: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentContextInfo {
+    pub budget_tokens: u64,
+    pub estimated_tokens: u64,
+    pub included_messages: usize,
+    pub trimmed_messages: usize,
+    pub strategy: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -96,6 +114,8 @@ pub struct AgentMessage {
     pub model: Option<String>,
     #[serde(default)]
     pub stopped: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<AgentContextInfo>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -121,6 +141,8 @@ pub struct AgentSession {
     pub workspace: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_config: Option<AgentTurnConfig>,
+    #[serde(default)]
+    pub archived: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -130,6 +152,8 @@ pub struct AgentSessionSummary {
     pub title: String,
     pub updated_at: u64,
     pub workspace: String,
+    #[serde(default)]
+    pub archived: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

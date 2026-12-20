@@ -2,7 +2,7 @@ use super::parser::Parser;
 use super::request;
 use super::sse::{dispatch, feed_lines, process_line};
 use crate::agent::memory::ChatMessage;
-use crate::agent::models::{AgentSegment, AgentStreamEvent, ToolCall};
+use crate::agent::models::{AgentSegment, AgentStreamEvent, RequestLimits, ToolCall};
 use crate::agent::recorder::Recorder;
 use crate::agent::retry::{
     MAX_RETRIES, backoff_delay, is_retryable_message, short_error, wait_or_stop,
@@ -118,6 +118,7 @@ async fn attempt_stream(
     recorder: &mut Recorder,
     tools: &[ToolDef],
     system_prompt: &str,
+    limits: &RequestLimits,
 ) -> AttemptOutcome {
     let response = match request::send_chat(
         provider,
@@ -126,6 +127,8 @@ async fn attempt_stream(
         messages,
         tools,
         system_prompt,
+        limits,
+        session_id,
     )
     .await
     {
@@ -309,6 +312,7 @@ pub async fn stream_chat(
     recorder: &mut Recorder,
     tools: &[ToolDef],
     system_prompt: &str,
+    limits: &RequestLimits,
 ) -> StreamOutcome {
     let sub_agent = recorder.is_sub_agent();
     let mut retries = 0u32;
@@ -326,6 +330,7 @@ pub async fn stream_chat(
             recorder,
             tools,
             system_prompt,
+            limits,
         )
         .await;
 

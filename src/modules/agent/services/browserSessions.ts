@@ -1,6 +1,9 @@
-import type { AgentSession, AgentSessionSummary } from "../types/agent.types";
+import type { AgentSession, AgentSessionExport, AgentSessionSummary } from "../types/agent.types";
 
 const STORAGE_KEY = "to-star.agent-sessions";
+const EXPORT_FORMAT = "to-star.session";
+const IMPORT_LIMIT_BYTES = 4 * 1024 * 1024;
+const IMPORT_MESSAGE_LIMIT = 5_000;
 
 const readSessions = (): AgentSession[] => {
   try {
@@ -32,6 +35,7 @@ const summaryOf = (session: AgentSession): AgentSessionSummary => ({
   title: session.title,
   updatedAt: session.updatedAt,
   workspace: "",
+  archived: Boolean(session.archived),
 });
 
 const createId = () =>
@@ -45,6 +49,7 @@ export const createBrowserSession = (): AgentSessionSummary => {
     title: "",
     updatedAt: Date.now(),
     workspace: "",
+    archived: false,
     messages: [],
   };
 
@@ -168,6 +173,126 @@ export const undoBrowserSessionTurn = (id: string, index: number): AgentSession 
   session.updatedAt = Date.now();
   writeSessions(sessions);
   return session;
+};
+
+export const setBrowserSessionArchived = (
+  id: string,
+  archived: boolean,
+): AgentSessionSummary => {
+  const sessions = readSessions();
+  const session = sessions.find((item) => item.id === id);
+
+  if (!session) {
+    throw new Error(`未找到会话：${id}`);
+  }
+
+  session.archived = archived;
+  writeSessions(sessions);
+  return summaryOf(session);
+};
+
+const exportFilename = (session: AgentSession) => {
+  const stem = Array.from(session.title.trim())
+    .filter((ch) => /[\p{L}\p{N}_ -]/u.test(ch))
+    .slice(0, 32)
+    .join("")
+    .trim()
+    .replace(/\s+/g, "-");
+  return `${stem || "session"}-${session.id}.json`;
+};
+
+export const exportBrowserSession = (id: string): AgentSessionExport => {
+  const session = getBrowserSession(id);
+  const filename = exportFilename(session);
+  const content = JSON.stringify(
+    {
+      format: EXPORT_FORMAT,
+      version: 1,
+      exportedAt: Date.now(),
+      session,
+    },
+    null,
+    2,
+  );
+  return { filename, path: "", content };
+};
+
+type ImportPayload = {
+  format?: unknown;
+  session?: Partial<AgentSession>;
+} & Partial<AgentSession>;
+
+const parseImport = (payload: string): Partial<AgentSession> => {
+  if (payload.length > IMPORT_LIMIT_BYTES) {
+    throw new Error("导入内容超过 4MB 上限");
+  }
+
+  const trimmed = payload.trim();
+
+  if (!trimmed) {
+    throw new Error("请选择会话文件或粘贴导出内容");
+  }
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    throw new Error("导入内容不是有效的会话 JSON");
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("导入内容不是有效的会话 JSON");
+  }
+
+  const value = parsed as ImportPayload;
+
+  if (value.format !== undefined) {
+    if (value.format !== EXPORT_FORMAT) {
+      throw new Error("会话导出格式不受支持");
+    }
+
+    if (!value.session || typeof value.session !== "object") {
+      throw new Error("导入内容不是有效的会话 JSON");
+    }
+
+    return value.session;
+  }
+
+  return value;
+};
+
+export const importBrowserSession = (payload: string): AgentSessionSummary => {
+  const imported = parseImport(payload);
+  const rawMessages = Array.isArray(imported.messages) ? imported.messages : [];
+
+  if (rawMessages.length > IMPORT_MESSAGE_LIMIT) {
+    throw new Error(`会话消息数量超过上限（${IMPORT_MESSAGE_LIMIT} 条）`);
+  }
+
+  const messages = rawMessages.filter(
+    (message) =>
+      message &&
+      (message.role === "user" || message.role === "assistant") &&
+      typeof message.text === "string",
+  );
+  const title = typeof imported.title === "string" ? imported.title.trim().slice(0, 80) : "";
+
+  if (messages.length === 0 && !title) {
+    throw new Error("会话内容为空");
+  }
+
+  const session: AgentSession = {
+    id: createId(),
+    title: title || "导入的会话",
+    updatedAt: Date.now(),
+    workspace: "",
+    archived: false,
+    messages,
+    lastConfig: imported.lastConfig ?? null,
+  };
+  saveBrowserSession(session);
+  return summaryOf(session);
 };
 
 export const revealBrowserSession = (_id: string): never => {

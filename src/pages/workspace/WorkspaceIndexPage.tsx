@@ -10,7 +10,9 @@ export const WorkspaceIndexPage = () => {
     void (async () => {
       try {
         const sessions = await agentStore.refreshSessions();
-        const recent = [...sessions].sort((left, right) => right.updatedAt - left.updatedAt)[0];
+        const recent = [...sessions]
+          .filter((item) => !item.archived)
+          .sort((left, right) => right.updatedAt - left.updatedAt)[0];
 
         if (recent) {
           navigate(`${APP_ROUTES.workspace}/${recent.id}`, { replace: true });

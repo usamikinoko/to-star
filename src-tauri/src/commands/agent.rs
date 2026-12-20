@@ -1,15 +1,17 @@
-use crate::agent::memory::window_messages;
+use crate::agent::archive::{self, SessionExportResult};
+use crate::agent::memory::{context_window, resolve_output_tokens};
 use crate::agent::models::{
-    AgentMessage, AgentSession, AgentSessionSummary, AgentTurnConfig, SendMessageRequest,
-    SendMessageResult,
+    AgentMessage, AgentSession, AgentSessionSummary, AgentTurnConfig, RequestLimits,
+    SendMessageRequest, SendMessageResult,
 };
 use crate::agent::orchestrator;
 use crate::agent::recorder::{Recorder, now_ms};
+use crate::agent::security::{self, ApprovalState};
 use crate::agent::state::GenerationState;
 use crate::agent::store;
 use crate::agent::subagent::SubAgentRuntime;
 use crate::agent::tools::web::WebSearchState;
-use crate::storage::models::{ModelConfig, MultiAgentConfig, ProviderConfig};
+use crate::storage::models::{ContextConfig, ModelConfig, MultiAgentConfig, ProviderConfig};
 use crate::storage::repository::{StoreState, with_store_read};
 use tauri::{AppHandle, State};
 
@@ -48,10 +50,18 @@ fn resolved_config(
     })
 }
 
+fn request_limits(model: &ModelConfig, config: &ContextConfig) -> RequestLimits {
+    RequestLimits {
+        max_output_tokens: resolve_output_tokens(model.max_output_tokens, config),
+        prompt_cache: config.prompt_cache,
+    }
+}
+
 fn resolve_sub_runtime(
     app: &AppHandle,
     state: &StoreState,
     config: &MultiAgentConfig,
+    context: &ContextConfig,
     main_thinking: &str,
     provider: &ProviderConfig,
     model: &ModelConfig,
@@ -60,6 +70,7 @@ fn resolve_sub_runtime(
         provider: provider.clone(),
         model: model.clone(),
         thinking_level: main_thinking.to_string(),
+        limits: request_limits(model, context),
     };
 
     if !config.enabled || config.sub_agent_model != "custom" {
@@ -85,8 +96,9 @@ fn resolve_sub_runtime(
 
     Ok(SubAgentRuntime {
         provider: sub_provider,
-        model: sub_model,
+        model: sub_model.clone(),
         thinking_level: thinking,
+        limits: request_limits(&sub_model, context),
     })
 }
 
@@ -186,6 +198,25 @@ pub fn rename_session(
 }
 
 #[tauri::command]
+pub fn set_session_archived(
+    app: AppHandle,
+    id: String,
+    archived: bool,
+) -> Result<AgentSessionSummary, String> {
+    store::set_session_archived(&app, &id, archived)
+}
+
+#[tauri::command]
+pub fn export_session(app: AppHandle, id: String) -> Result<SessionExportResult, String> {
+    archive::export_session(&app, &id)
+}
+
+#[tauri::command]
+pub fn import_session(app: AppHandle, payload: String) -> Result<AgentSessionSummary, String> {
+    archive::import_session(&app, &payload)
+}
+
+#[tauri::command]
 pub fn undo_session_turn(app: AppHandle, id: String, index: usize) -> Result<AgentSession, String> {
     store::undo_session_turn(&app, &id, index)
 }
@@ -200,6 +231,7 @@ pub async fn send_message(
     app: AppHandle,
     state: State<'_, StoreState>,
     generation: State<'_, GenerationState>,
+    approvals: State<'_, ApprovalState>,
     request: SendMessageRequest,
 ) -> Result<SendMessageResult, String> {
     let text = request.text.trim().to_string();
@@ -213,17 +245,27 @@ pub async fn send_message(
     else {
         return Ok(failure("未找到可用的模型配置".to_string()));
     };
-    let multi_agent = with_store_read(state.inner(), &app, |data| Ok(data.multi_agent.clone()))?;
+    let (multi_agent, context_config, security_config) =
+        with_store_read(state.inner(), &app, |data| {
+            Ok((
+                data.multi_agent.clone(),
+                data.context.clone(),
+                data.security.clone(),
+            ))
+        })?;
+    let main_limits = request_limits(&model, &context_config);
     let sub_runtime = resolve_sub_runtime(
         &app,
         state.inner(),
         &multi_agent,
+        &context_config,
         &request.thinking_level,
         &provider,
         &model,
     )?;
 
     let mut session = store::get_session(&app, &request.session_id)?;
+    let policy = security::effective_policy(&security_config, &session.workspace);
     let mut stop = match generation.start(&request.session_id) {
         Ok(stop) => stop,
         Err(error) => return Ok(failure(error)),
@@ -252,6 +294,7 @@ pub async fn send_message(
         thinking_ms: None,
         model: None,
         stopped: false,
+        context: None,
     });
 
     if let Err(error) = store::save_session(&app, &session) {
@@ -259,8 +302,15 @@ pub async fn send_message(
         return Err(error);
     }
 
-    let messages = window_messages(&session.messages);
+    let window = context_window(
+        &session.messages,
+        model.context_window,
+        model.max_output_tokens,
+        &context_config,
+    );
+    let messages = window.messages;
     let mut recorder = Recorder::new(&model.id);
+    recorder.set_context(window.info);
     let search_state = WebSearchState::default();
     let (stopped, error) = orchestrator::run_turns(
         &app,
@@ -269,7 +319,10 @@ pub async fn send_message(
         &provider,
         &model,
         &request.thinking_level,
+        &main_limits,
         &sub_runtime,
+        &policy,
+        approvals.inner(),
         multi_agent.enabled,
         messages,
         &mut stop,

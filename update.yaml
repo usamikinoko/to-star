@@ -181,3 +181,15 @@
   "22:09":
     type: feat
     description: 支持侧边栏复制整段会话 Markdown
+  "22:22":
+    type: feat
+    description: 新增会话导出导入与归档恢复
+  "22:23":
+    type: feat
+    description: 新增上下文预算与 Token 上限控制
+  "22:24":
+    type: feat
+    description: 新增工具权限与工作区安全策略
+  "22:25":
+    type: feat
+    description: 新增提示缓存上下文可视化与并行编排

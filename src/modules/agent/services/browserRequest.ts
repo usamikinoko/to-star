@@ -34,10 +34,13 @@ const buildBody = (
   model: ModelConfig,
   thinkingLevel: string,
   messages: BrowserChatMessage[],
+  limits: { maxOutputTokens: number; promptCache: boolean },
+  cacheKey: string,
 ) => {
   const level = thinkingLevel.toLowerCase();
   const supportsThinking =
     thinkingLevel !== "Default" && getModelThinkingLevels(provider, model).length > 1;
+  const maxOutput = limits.maxOutputTokens;
 
   if (provider.protocol === "openai-chat-completions") {
     const body: Record<string, unknown> = {
@@ -49,6 +52,10 @@ const buildBody = (
       stream: true,
       stream_options: { include_usage: true },
     };
+
+    if (maxOutput > 0) {
+      body.max_tokens = maxOutput;
+    }
 
     if (supportsThinking) {
       body.reasoning_effort = level;
@@ -65,6 +72,14 @@ const buildBody = (
       stream: true,
     };
 
+    if (maxOutput > 0) {
+      body.max_output_tokens = maxOutput;
+    }
+
+    if (limits.promptCache && cacheKey) {
+      body.prompt_cache_key = cacheKey;
+    }
+
     if (supportsThinking) {
       body.reasoning = { effort: level, summary: "auto" };
     }
@@ -72,10 +87,19 @@ const buildBody = (
     return body;
   }
 
-  const maxTokens = model.maxOutputTokens > 0 ? model.maxOutputTokens : 4096;
+  const modelMax = model.maxOutputTokens > 0 ? model.maxOutputTokens : 4096;
+  const maxTokens = Math.max(maxOutput > 0 ? maxOutput : modelMax, 64);
   const body: Record<string, unknown> = {
     model: model.id,
-    system: AGENT_SYSTEM_PROMPT,
+    system: limits.promptCache
+      ? [
+          {
+            type: "text",
+            text: AGENT_SYSTEM_PROMPT,
+            cache_control: { type: "ephemeral" },
+          },
+        ]
+      : AGENT_SYSTEM_PROMPT,
     messages: messages.map((message) => ({ role: message.role, content: message.content })),
     stream: true,
     max_tokens: maxTokens,
@@ -83,8 +107,8 @@ const buildBody = (
 
   if (supportsThinking && maxTokens > 1024) {
     const requested = level === "high" ? 8192 : level === "medium" ? 4096 : 1024;
-    const budget = Math.min(requested, maxTokens - 1);
-    body.thinking = { type: "enabled", budget_tokens: Math.max(budget, 1024) };
+    const budget = Math.min(Math.max(requested, 1024), maxTokens - 1);
+    body.thinking = { type: "enabled", budget_tokens: budget };
   }
 
   return body;
@@ -108,13 +132,15 @@ export const openBrowserStream = async (
   model: ModelConfig,
   thinkingLevel: string,
   messages: BrowserChatMessage[],
+  limits: { maxOutputTokens: number; promptCache: boolean },
+  cacheKey: string,
   signal: AbortSignal,
 ) => {
   const base = provider.baseUrl.trim().replace(/\/+$/, "");
   const response = await fetch(`${base}/${endpoints[provider.protocol]}`, {
     method: "POST",
     headers: buildHeaders(provider.protocol, provider.apiKey),
-    body: JSON.stringify(buildBody(provider, model, thinkingLevel, messages)),
+    body: JSON.stringify(buildBody(provider, model, thinkingLevel, messages, limits, cacheKey)),
     signal,
   });
 

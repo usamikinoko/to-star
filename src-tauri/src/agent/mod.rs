@@ -1,3 +1,5 @@
+pub mod archive;
+pub mod delegation;
 pub mod events;
 pub mod memory;
 pub mod models;
@@ -5,11 +7,13 @@ pub mod orchestrator;
 pub mod protocol;
 pub mod recorder;
 pub mod retry;
+pub mod security;
 pub mod state;
 pub mod store;
 pub mod subagent;
 pub mod system;
 pub mod tools;
+pub mod util;
 
 pub const MAX_AGENT_STEPS: usize = 40;
 pub const MAX_SUBAGENT_STEPS: usize = 16;

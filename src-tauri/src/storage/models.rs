@@ -133,6 +133,116 @@ impl Default for MultiAgentConfig {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContextConfig {
+    #[serde(default)]
+    pub budget_tokens: u64,
+    #[serde(default = "default_trim_strategy")]
+    pub trim_strategy: String,
+    #[serde(default)]
+    pub max_output_tokens: u64,
+    #[serde(default = "default_confirm_danger")]
+    pub prompt_cache: bool,
+}
+
+fn default_trim_strategy() -> String {
+    "summary".to_string()
+}
+
+impl Default for ContextConfig {
+    fn default() -> Self {
+        Self {
+            budget_tokens: 0,
+            trim_strategy: default_trim_strategy(),
+            max_output_tokens: 0,
+            prompt_cache: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceOverride {
+    #[serde(default = "default_file_mode")]
+    pub file_mode: String,
+    #[serde(default = "default_shell_mode")]
+    pub shell_mode: String,
+    #[serde(default = "default_confirm_danger")]
+    pub confirm_danger: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolPolicy {
+    #[serde(default = "default_file_mode")]
+    pub file_mode: String,
+    #[serde(default = "default_shell_mode")]
+    pub shell_mode: String,
+    #[serde(default = "default_confirm_danger")]
+    pub confirm_danger: bool,
+    #[serde(default)]
+    pub command_allowlist: Vec<String>,
+    #[serde(default = "default_command_denylist")]
+    pub command_denylist: Vec<String>,
+}
+
+fn default_file_mode() -> String {
+    "write".to_string()
+}
+
+fn default_shell_mode() -> String {
+    "ask".to_string()
+}
+
+fn default_confirm_danger() -> bool {
+    true
+}
+
+fn default_command_denylist() -> Vec<String> {
+    [
+        "shutdown",
+        "restart-computer",
+        "stop-computer",
+        "format-volume",
+        "clear-disk",
+    ]
+    .iter()
+    .map(|item| item.to_string())
+    .collect()
+}
+
+impl Default for WorkspaceOverride {
+    fn default() -> Self {
+        Self {
+            file_mode: default_file_mode(),
+            shell_mode: default_shell_mode(),
+            confirm_danger: default_confirm_danger(),
+        }
+    }
+}
+
+impl Default for ToolPolicy {
+    fn default() -> Self {
+        Self {
+            file_mode: default_file_mode(),
+            shell_mode: default_shell_mode(),
+            confirm_danger: default_confirm_danger(),
+            command_allowlist: Vec::new(),
+            command_denylist: default_command_denylist(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolSecurityConfig {
+    #[serde(default)]
+    pub global: ToolPolicy,
+    #[serde(default)]
+    pub workspaces: HashMap<String, WorkspaceOverride>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppData {
     #[serde(default)]
@@ -143,4 +253,8 @@ pub struct AppData {
     pub welcome_selection: WelcomeSelection,
     #[serde(default)]
     pub multi_agent: MultiAgentConfig,
+    #[serde(default)]
+    pub context: ContextConfig,
+    #[serde(default)]
+    pub security: ToolSecurityConfig,
 }

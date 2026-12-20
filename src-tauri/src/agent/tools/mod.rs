@@ -165,12 +165,18 @@ pub fn delegation_definition() -> ToolDef {
     ToolDef {
         name: "spawn_subagent",
         label: "委派子 Agent",
-        description: "将复杂任务中可独立完成的子任务委派给子 Agent 执行。主 Agent 负责规划与最终整合，子 Agent 拥有独立上下文和相同工具，完成后返回结果。简单任务请直接回答，不要滥用。",
+        description: "将复杂任务中可独立完成的子任务委派给子 Agent 执行。同一轮可委派多个子任务并行执行，用 id 命名并用 depends_on 声明依赖；无关子任务相互隔离，单个子任务失败不会中断其他任务。主 Agent 负责规划与最终整合，简单任务请直接回答，不要滥用。",
         parameters: json!({
             "type": "object",
             "properties": {
+                "id": { "type": "string", "description": "可选标识，用于其他子 Agent 的 depends_on 引用" },
                 "name": { "type": "string", "description": "子 Agent 名称或职责，例如 调研员、代码审查员" },
-                "task": { "type": "string", "description": "清晰、独立、可执行的子任务说明，包含目标、范围、已知信息和期望输出" }
+                "task": { "type": "string", "description": "清晰、独立、可执行的子任务说明，包含目标、范围、已知信息和期望输出" },
+                "depends_on": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "可选依赖列表，填写同一轮中其他子 Agent 的 id 或名称；依赖失败时该子任务会被标记失败"
+                }
             },
             "required": ["task"],
             "additionalProperties": false

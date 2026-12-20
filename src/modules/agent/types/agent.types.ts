@@ -22,6 +22,15 @@ export type AgentStep = {
   durationMs?: number | null;
   tool?: AgentToolMeta | null;
   agent?: AgentStepAgentMeta | null;
+  delegationId?: string | null;
+};
+
+export type AgentContextInfo = {
+  budgetTokens: number;
+  estimatedTokens: number;
+  includedMessages: number;
+  trimmedMessages: number;
+  strategy: string;
 };
 
 export type AgentUsage = {
@@ -50,6 +59,7 @@ export type AgentMessage = {
   thinkingMs?: number | null;
   model?: string | null;
   stopped?: boolean;
+  context?: AgentContextInfo | null;
 };
 
 export type AgentSessionSummary = {
@@ -57,11 +67,27 @@ export type AgentSessionSummary = {
   title: string;
   updatedAt: number;
   workspace: string;
+  archived?: boolean;
 };
 
 export type AgentSession = AgentSessionSummary & {
   messages: AgentMessage[];
   lastConfig?: SendPromptConfig | null;
+};
+
+export type AgentSessionExport = {
+  filename: string;
+  path: string;
+  content: string;
+};
+
+export type AgentApprovalRequest = {
+  requestId: string;
+  sessionId: string;
+  toolName: string;
+  toolLabel: string;
+  reason: string;
+  detail: string;
 };
 
 export type SendPromptConfig = {
