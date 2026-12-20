@@ -71,22 +71,22 @@ export const ImportSessionDialog = (props: ImportSessionDialogProps) => {
             variant="outline"
             disabled={busy()}
             onClick={props.onClose}
-            class="h-8 px-3.5 text-sm"
+            class="h-8 px-4 text-[13px]"
           >
             取消
           </Button>
           <Button
             disabled={busy() || !payload().trim()}
             onClick={() => void submit()}
-            class="h-8 px-3.5 text-sm"
+            class="h-8 px-4 text-[13px]"
           >
             {busy() ? "导入中..." : "导入"}
           </Button>
         </>
       }
     >
-      <div class="flex flex-col gap-3">
-        <p class="text-sm leading-5 text-muted-foreground">
+      <div class="flex flex-col gap-4">
+        <p class="text-[13px] leading-5 text-muted-foreground">
           选择导出的 JSON 文件，或直接粘贴导出的会话内容。
         </p>
         <input
@@ -104,7 +104,7 @@ export const ImportSessionDialog = (props: ImportSessionDialogProps) => {
         <Button
           variant="outline"
           disabled={busy()}
-          class="h-9 w-full justify-start gap-2 px-3.5 text-sm"
+          class="h-9 w-full justify-start gap-2 px-4 text-[13px]"
           onClick={() => fileInput?.click()}
         >
           <UploadIcon class="h-4 w-4" />
@@ -119,10 +119,10 @@ export const ImportSessionDialog = (props: ImportSessionDialogProps) => {
             setError(null);
             setPayload(event.currentTarget.value);
           }}
-          class="min-h-[200px] w-full resize-y rounded-[4px] border border-border bg-card px-3 py-2 font-mono text-[11px] leading-4 text-foreground outline-none transition-colors placeholder:font-sans placeholder:text-sm placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/15 disabled:cursor-not-allowed disabled:bg-muted"
+          class="min-h-[192px] w-full resize-none rounded-[4px] border border-border bg-card px-3 py-2 font-mono text-[12px] leading-5 text-foreground outline-none transition-colors placeholder:font-sans placeholder:text-[13px] placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/15 disabled:cursor-not-allowed disabled:bg-muted"
         />
         <Show when={error()}>
-          <p class="text-sm leading-5 text-destructive">{error()}</p>
+          <p class="text-[13px] leading-5 text-destructive">{error()}</p>
         </Show>
       </div>
     </Modal>

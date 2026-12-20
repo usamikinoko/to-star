@@ -7,9 +7,9 @@ import { extensionStore } from "../state/extensionStore";
 import type { ExtensionItem, ExtensionKind } from "../types/extension.types";
 
 const inputClass =
-  "w-full rounded-[4px] border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/15";
+  "w-full rounded-[4px] border border-border bg-card px-3 text-[13px] leading-5 text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/15";
 
-const labelClass = "text-sm font-medium leading-5 text-foreground";
+const labelClass = "text-[13px] font-medium leading-5 text-foreground";
 
 type ExtensionEditorDialogProps = {
   kind: ExtensionKind;
@@ -110,24 +110,24 @@ export const ExtensionEditorDialog = (props: ExtensionEditorDialogProps) => {
             variant="outline"
             disabled={saving()}
             onClick={props.onClose}
-            class="h-8 px-3.5 text-sm"
+            class="h-8 px-4 text-[13px]"
           >
             取消
           </Button>
-          <Button disabled={saving()} onClick={() => void submit()} class="h-8 px-3.5 text-sm">
+          <Button disabled={saving()} onClick={() => void submit()} class="h-8 px-4 text-[13px]">
             {saving() ? "保存中..." : "确认"}
           </Button>
         </>
       }
     >
       <Show when={error()}>
-        <div class="mb-4 rounded-[4px] border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+        <div class="mb-4 rounded-[4px] border border-destructive/30 bg-destructive/5 px-4 py-3 text-[13px] leading-5 text-destructive">
           {error()}
         </div>
       </Show>
       <div class="flex flex-col gap-4">
         <div class="grid grid-cols-2 gap-4">
-          <label class="flex min-w-0 flex-col gap-1.5">
+          <label class="flex min-w-0 flex-col gap-2">
             <span class={labelClass}>{isPrompt() ? "Prompt ID" : `${meta().label} ID`}</span>
             <input
               value={id()}
@@ -141,7 +141,7 @@ export const ExtensionEditorDialog = (props: ExtensionEditorDialogProps) => {
               class={`${inputClass} h-9`}
             />
           </label>
-          <label class="flex min-w-0 flex-col gap-1.5">
+          <label class="flex min-w-0 flex-col gap-2">
             <span class={labelClass}>{isPrompt() ? "展示名称" : "名称"}</span>
             <input
               value={name()}
@@ -157,7 +157,7 @@ export const ExtensionEditorDialog = (props: ExtensionEditorDialogProps) => {
           </label>
         </div>
         <Show when={!isPrompt()}>
-          <label class="flex min-w-0 flex-col gap-1.5">
+          <label class="flex min-w-0 flex-col gap-2">
             <span class={labelClass}>描述</span>
             <input
               value={description()}
@@ -169,7 +169,7 @@ export const ExtensionEditorDialog = (props: ExtensionEditorDialogProps) => {
             />
           </label>
         </Show>
-        <label class="flex min-w-0 flex-col gap-1.5">
+        <label class="flex min-w-0 flex-col gap-2">
           <span class={labelClass}>{meta().contentLabel}</span>
           <textarea
             value={content()}
@@ -179,9 +179,9 @@ export const ExtensionEditorDialog = (props: ExtensionEditorDialogProps) => {
               setError(null);
               setContent(event.currentTarget.value);
             }}
-            class={`${inputClass} min-h-[180px] resize-y px-3 py-2.5 leading-relaxed`}
+            class={`${inputClass} min-h-[192px] resize-none px-3 py-2 leading-5`}
           />
-          <div class="flex items-center text-sm tabular-nums text-muted-foreground">
+          <div class="flex items-center text-[13px] leading-5 tabular-nums text-muted-foreground">
             <span>
               {stats().words} words · {stats().chars} 字符
             </span>

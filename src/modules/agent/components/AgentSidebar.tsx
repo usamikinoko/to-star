@@ -154,7 +154,7 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
         <span class="text-[11px] font-medium text-muted-foreground">
           {showArchived() ? `已归档 ${archivedSessions().length}` : "历史会话"}
         </span>
-        <div class="flex items-center gap-0.5">
+        <div class="flex items-center gap-1">
           <Show when={!showArchived()}>
             <button
               type="button"
@@ -172,7 +172,7 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
             title={showArchived() ? "返回历史会话" : "查看已归档会话"}
             aria-pressed={showArchived()}
             class={cn(
-              "flex h-6 items-center gap-1 rounded-[3px] px-1.5 text-[11px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
+              "flex h-6 items-center gap-1 rounded-[3px] px-2 text-[11px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
               showArchived()
                 ? "bg-accent text-foreground"
                 : "text-muted-foreground hover:bg-accent hover:text-foreground",

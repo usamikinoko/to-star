@@ -12,18 +12,18 @@ type ProviderListItemProps = {
 export const ProviderListItem = (props: ProviderListItemProps) => (
   <div
     class={cn(
-      "flex min-h-12 items-center justify-between gap-3 px-3.5 py-2",
+      "flex min-h-12 items-center justify-between gap-4 px-4 py-3",
       props.divided && "border-t border-border",
     )}
   >
-    <span class="min-w-0 truncate text-sm font-medium text-foreground">
+    <span class="min-w-0 truncate text-[13px] font-medium leading-5 text-foreground">
       {props.provider.name}
     </span>
     <Button
       variant="ghost"
       size="sm"
       onClick={props.onEdit}
-      class="h-8 shrink-0 gap-1.5 px-2.5 text-sm text-muted-foreground hover:text-foreground"
+      class="h-8 shrink-0 gap-2 px-3 text-[13px] text-muted-foreground hover:text-foreground"
     >
       <PencilIcon class="h-3.5 w-3.5" />
       编辑

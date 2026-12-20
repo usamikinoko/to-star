@@ -19,7 +19,7 @@ export const ExtensionRow = (props: ExtensionRowProps) => {
     <div
       ref={row}
       class={cn(
-        "flex min-h-12 items-center gap-2 px-3.5 py-2",
+        "flex min-h-12 items-center gap-3 px-4 py-3",
         props.divided && "border-t border-border",
       )}
     >
@@ -33,10 +33,12 @@ export const ExtensionRow = (props: ExtensionRowProps) => {
         }}
       >
         <span class="flex min-w-0 items-baseline gap-2">
-          <span class="min-w-0 truncate text-sm font-medium text-foreground">
+          <span class="min-w-0 truncate text-[13px] font-medium leading-5 text-foreground">
             {props.item.name}
           </span>
-          <span class="min-w-0 truncate text-sm text-muted-foreground">{props.item.id}</span>
+          <span class="min-w-0 truncate text-[13px] leading-5 text-muted-foreground">
+            {props.item.id}
+          </span>
         </span>
       </button>
       <Show when={props.onEdit}>
@@ -44,7 +46,7 @@ export const ExtensionRow = (props: ExtensionRowProps) => {
           variant="ghost"
           size="sm"
           onClick={props.onEdit}
-          class="h-8 shrink-0 gap-1.5 px-2.5 text-sm text-muted-foreground hover:text-foreground"
+          class="h-8 shrink-0 gap-2 px-3 text-[13px] text-muted-foreground hover:text-foreground"
         >
           <PencilIcon class="h-3.5 w-3.5" />
           编辑
@@ -55,7 +57,7 @@ export const ExtensionRow = (props: ExtensionRowProps) => {
           variant="ghost"
           size="sm"
           onClick={props.onDelete}
-          class="h-8 shrink-0 gap-1.5 px-2.5 text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          class="h-8 shrink-0 gap-2 px-3 text-[13px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
           <TrashIcon class="h-3.5 w-3.5" />
           删除

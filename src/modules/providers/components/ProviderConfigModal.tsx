@@ -319,7 +319,7 @@ export const ProviderConfigModal = (props: ProviderConfigModalProps) => {
                 variant="ghost"
                 disabled={saving()}
                 onClick={() => props.onRequestDelete(provider())}
-                class="h-8 px-2.5 text-sm text-destructive hover:bg-destructive/10 hover:text-destructive"
+                class="h-8 px-3 text-[13px] text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 删除提供商
               </Button>
@@ -332,14 +332,14 @@ export const ProviderConfigModal = (props: ProviderConfigModalProps) => {
               variant="outline"
               disabled={saving()}
               onClick={props.onClose}
-              class="h-8 px-3.5 text-sm"
+              class="h-8 px-4 text-[13px]"
             >
               取消
             </Button>
             <Button
               disabled={saving()}
               onClick={handleSubmit}
-              class="h-8 px-3.5 text-sm"
+              class="h-8 px-4 text-[13px]"
             >
               {saving() ? "保存中..." : "确认"}
             </Button>
@@ -347,11 +347,11 @@ export const ProviderConfigModal = (props: ProviderConfigModalProps) => {
         }
       >
         <Show when={formError()}>
-          <div class="mb-4 rounded-[4px] border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          <div class="mb-4 rounded-[4px] border border-destructive/30 bg-destructive/5 px-4 py-3 text-[13px] leading-5 text-destructive">
             {formError()}
           </div>
         </Show>
-        <div class="flex flex-col gap-5">
+        <div class="flex flex-col gap-6">
           <ProviderFormFields
             draft={draft()}
             errors={errors()}

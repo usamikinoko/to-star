@@ -5,6 +5,7 @@ import type { HotkeyDefinition } from "@/modules/hotkeys/types/hotkeys.types";
 import { formatHotkeyKeys } from "@/modules/hotkeys/utils/hotkeyFormatter";
 import { getErrorMessage } from "@/shared/lib/backend";
 import { SearchField } from "@/shared/ui/search-field";
+import { settingsStyles } from "@/modules/settings/styles/settingsStyles";
 import { ShortcutGroupCard, type ShortcutGroupData } from "./components/ShortcutGroupCard";
 
 const matchesShortcut = (
@@ -83,18 +84,19 @@ export const ShortcutsSettings = () => {
   };
 
   return (
-    <div class="flex w-full flex-col">
-      <h2 class="text-[18px] font-bold leading-7 text-foreground">快捷键设置</h2>
-      <p class="mt-0.5 text-sm text-muted-foreground">自定义常用快捷键</p>
+    <div class={settingsStyles.page}>
+      <header class={settingsStyles.header}>
+        <h2 class={settingsStyles.pageTitle}>快捷键设置</h2>
+        <p class={settingsStyles.pageSubtitle}>自定义常用快捷键</p>
+      </header>
       <SearchField
         value={query()}
         onInput={handleQueryChange}
         ariaLabel="搜索快捷键"
         placeholder="搜索快捷键"
         buttonLabel="搜索快捷键"
-        class="mt-5"
       />
-      <div class="mt-5 flex flex-col gap-5">
+      <div class="flex flex-col gap-6">
         <For each={filteredGroups()}>
           {(group) => (
             <ShortcutGroupCard

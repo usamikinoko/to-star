@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, onMount, Show } from "solid-js";
 import { cn } from "@/shared/lib/utils";
 import { logError } from "@/modules/logging/services/logger";
 import { notifyError } from "@/modules/message/state/messageStore";
@@ -6,7 +6,8 @@ import { listProviders } from "@/modules/providers/services/providerService";
 import type { ProviderConfig } from "@/modules/providers/types/provider.types";
 import { getModelThinkingLevels } from "@/modules/providers/utils/modelCapabilities";
 import { getErrorMessage } from "@/shared/lib/backend";
-import { ChevronDownIcon } from "@/shared/ui/icons/AppIcons";
+import { SelectField } from "@/shared/ui/select";
+import { settingsStyles } from "@/modules/settings/styles/settingsStyles";
 import {
   DEFAULT_MULTI_AGENT_CONFIG,
   getMultiAgentConfig,
@@ -14,11 +15,6 @@ import {
   saveMultiAgentConfig,
 } from "../services/multiAgentService";
 import type { MultiAgentConfig, SubAgentModelMode } from "../types/multiAgent.types";
-
-const selectClass =
-  "h-9 w-full appearance-none rounded-[4px] border border-border bg-card px-3 pr-8 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/15 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
-
-const labelClass = "text-sm font-medium leading-5 text-foreground";
 
 const resolveValidConfig = (
   stored: MultiAgentConfig,
@@ -193,143 +189,128 @@ export const MultiAgentSettings = () => {
   };
 
   return (
-    <div class="flex w-full flex-col gap-5">
-      <header class="flex flex-col">
-        <h2 class="text-[18px] font-bold leading-7 text-foreground">Multi-Agent</h2>
-        <p class="mt-0.5 text-sm text-muted-foreground">配置主 Agent 与子 Agent 的协作模型</p>
+    <div class={settingsStyles.page}>
+      <header class={settingsStyles.header}>
+        <h2 class={settingsStyles.pageTitle}>Multi-Agent</h2>
+        <p class={settingsStyles.pageSubtitle}>配置主 Agent 与子 Agent 的协作模型</p>
       </header>
 
       <Show
         when={!loading()}
-        fallback={
-          <div class="flex h-16 items-center justify-center rounded-[4px] border border-border bg-card text-sm text-muted-foreground shadow-soft">
-            加载中...
-          </div>
-        }
+        fallback={<div class={cn(settingsStyles.card, settingsStyles.emptyState)}>加载中...</div>}
       >
-        <section class="flex flex-col">
-          <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">任务编排</h3>
-          <div class="flex items-center justify-between gap-4 rounded-[4px] border border-border bg-card px-3.5 py-3 shadow-soft">
-            <div class="flex min-w-0 flex-col gap-0.5">
-              <span class="text-sm font-medium text-foreground">启用多 Agent 编排</span>
-              <span class="text-sm text-muted-foreground">
-                输入框模型作为主 Agent，负责规划并整合子 Agent 的结果
-              </span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config().enabled}
-              aria-label="启用多 Agent 编排"
-              disabled={saving()}
-              class={cn(
-                "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50",
-                config().enabled ? "border-primary bg-primary" : "border-border bg-muted",
-              )}
-              onClick={toggleEnabled}
-            >
-              <span
+        <section class={settingsStyles.section}>
+          <h3 class={settingsStyles.sectionTitle}>任务编排</h3>
+          <div class={settingsStyles.card}>
+            <div class={settingsStyles.cardRow}>
+              <div class="flex min-w-0 flex-col gap-1">
+                <span class={settingsStyles.label}>启用多 Agent 编排</span>
+                <span class={settingsStyles.description}>
+                  输入框模型作为主 Agent，负责规划并整合子 Agent 的结果
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config().enabled}
+                aria-label="启用多 Agent 编排"
+                disabled={saving()}
                 class={cn(
-                  "inline-block h-3.5 w-3.5 rounded-full bg-card shadow-sm transition-transform",
-                  config().enabled ? "translate-x-[18px]" : "translate-x-[2px]",
+                  "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50",
+                  config().enabled ? "border-primary bg-primary" : "border-border bg-muted",
                 )}
-              />
-            </button>
+                onClick={toggleEnabled}
+              >
+                <span
+                  class={cn(
+                    "inline-block h-3.5 w-3.5 rounded-full bg-card shadow-sm transition-transform",
+                    config().enabled ? "translate-x-[18px]" : "translate-x-[2px]",
+                  )}
+                />
+              </button>
+            </div>
           </div>
         </section>
 
-        <section class="flex flex-col">
-          <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">模型分配</h3>
-          <div class="overflow-hidden rounded-[4px] border border-border bg-card shadow-soft">
-            <div class="flex flex-col gap-0.5 border-b border-border px-3.5 py-3">
-              <span class="text-sm font-medium text-foreground">主 Agent</span>
-              <span class="text-sm text-muted-foreground">
+        <section class={settingsStyles.section}>
+          <h3 class={settingsStyles.sectionTitle}>模型分配</h3>
+          <div class={settingsStyles.card}>
+            <div class="flex flex-col gap-1 border-b border-border px-4 py-3">
+              <span class={settingsStyles.label}>主 Agent</span>
+              <span class={settingsStyles.description}>
                 始终使用输入框中选中的模型与思考强度
               </span>
             </div>
-            <div class="flex flex-col gap-3 px-3.5 py-3">
-              <label class="flex flex-col gap-1.5">
-                <span class={labelClass}>子 Agent 模型</span>
-                <div class="relative">
-                  <select
-                    value={config().subAgentModel}
-                    disabled={saving()}
-                    onChange={(event) =>
-                      selectMode(event.currentTarget.value as SubAgentModelMode)
-                    }
-                    class={selectClass}
-                  >
-                    <option value="follow">跟随主 Agent</option>
-                    <option value="custom" disabled={providers().length === 0}>
-                      自定义模型
-                    </option>
-                  </select>
-                  <ChevronDownIcon class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                </div>
+            <div class="flex flex-col gap-4 px-4 py-4">
+              <label class={settingsStyles.field}>
+                <span class={settingsStyles.label}>子 Agent 模型</span>
+                <SelectField
+                  ariaLabel="子 Agent 模型"
+                  value={config().subAgentModel}
+                  options={[
+                    { value: "follow", label: "跟随主 Agent" },
+                    {
+                      value: "custom",
+                      label: "自定义模型",
+                      disabled: providers().length === 0,
+                    },
+                  ]}
+                  disabled={saving()}
+                  onChange={(value) => selectMode(value as SubAgentModelMode)}
+                />
               </label>
 
               <Show
                 when={config().subAgentModel === "custom"}
                 fallback={
-                  <p class="text-sm leading-5 text-muted-foreground">
+                  <p class={settingsStyles.description}>
                     子 Agent 默认使用与主 Agent 相同的模型和思考强度
                   </p>
                 }
               >
                 <div class="grid grid-cols-2 gap-4">
-                  <label class="flex min-w-0 flex-col gap-1.5">
-                    <span class={labelClass}>提供商</span>
-                    <div class="relative">
-                      <select
-                        value={selectedProvider()?.id ?? ""}
-                        disabled={saving() || providers().length === 0}
-                        onChange={(event) => selectProvider(event.currentTarget.value)}
-                        class={selectClass}
-                      >
-                        <For each={providers()}>
-                          {(provider) => <option value={provider.id}>{provider.name}</option>}
-                        </For>
-                      </select>
-                      <ChevronDownIcon class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                    </div>
+                  <label class={settingsStyles.field}>
+                    <span class={settingsStyles.label}>提供商</span>
+                    <SelectField
+                      ariaLabel="子 Agent 提供商"
+                      value={selectedProvider()?.id ?? ""}
+                      options={providers().map((provider) => ({
+                        value: provider.id,
+                        label: provider.name,
+                      }))}
+                      disabled={saving() || providers().length === 0}
+                      onChange={selectProvider}
+                    />
                   </label>
-                  <label class="flex min-w-0 flex-col gap-1.5">
-                    <span class={labelClass}>模型</span>
-                    <div class="relative">
-                      <select
-                        value={selectedModel()?.id ?? ""}
-                        disabled={saving() || !selectedProvider()}
-                        onChange={(event) => selectModel(event.currentTarget.value)}
-                        class={selectClass}
-                      >
-                        <For each={selectedProvider()?.models ?? []}>
-                          {(model) => (
-                            <option value={model.id}>{model.displayName || model.id}</option>
-                          )}
-                        </For>
-                      </select>
-                      <ChevronDownIcon class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                    </div>
+                  <label class={settingsStyles.field}>
+                    <span class={settingsStyles.label}>模型</span>
+                    <SelectField
+                      ariaLabel="子 Agent 模型"
+                      value={selectedModel()?.id ?? ""}
+                      options={(selectedProvider()?.models ?? []).map((model) => ({
+                        value: model.id,
+                        label: model.displayName || model.id,
+                      }))}
+                      disabled={saving() || !selectedProvider()}
+                      onChange={selectModel}
+                    />
                   </label>
-                  <label class="col-span-2 flex min-w-0 flex-col gap-1.5">
-                    <span class={labelClass}>思考强度</span>
-                    <div class="relative">
-                      <select
-                        value={config().subAgentThinkingLevel ?? "Default"}
-                        disabled={saving() || !selectedModel()}
-                        onChange={(event) => selectThinking(event.currentTarget.value)}
-                        class={selectClass}
-                      >
-                        <For each={thinkingOptions()}>
-                          {(level) => <option value={level}>{level}</option>}
-                        </For>
-                      </select>
-                      <ChevronDownIcon class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                    </div>
+                  <label class={`${settingsStyles.field} col-span-2`}>
+                    <span class={settingsStyles.label}>思考强度</span>
+                    <SelectField
+                      ariaLabel="子 Agent 思考强度"
+                      value={config().subAgentThinkingLevel ?? "Default"}
+                      options={thinkingOptions().map((level) => ({
+                        value: level,
+                        label: level,
+                      }))}
+                      disabled={saving() || !selectedModel()}
+                      onChange={selectThinking}
+                    />
                   </label>
                 </div>
                 <Show when={providers().length === 0}>
-                  <p class="text-sm text-muted-foreground">暂无可用模型提供商</p>
+                  <p class={settingsStyles.description}>暂无可用模型提供商</p>
                 </Show>
               </Show>
             </div>

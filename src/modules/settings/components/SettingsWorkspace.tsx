@@ -69,7 +69,7 @@ export const SettingsWorkspace = () => {
           activeSection={activeSection()}
           onSelect={selectSection}
         />
-        <section class="min-w-0 flex-1">
+        <section class="settings-content min-w-0 flex-1">
           <Switch>
             <Match when={activeSection() === "preferences"}>
               <PreferencesSettings />

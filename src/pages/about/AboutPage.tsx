@@ -48,24 +48,24 @@ export const AboutPage = () => {
 
   return (
     <div class="h-full w-full overflow-y-auto px-6 py-8">
-      <div class="mx-auto flex w-full max-w-[760px] flex-col gap-5">
-        <header class="flex flex-col">
+      <div class="mx-auto flex w-full max-w-[760px] flex-col gap-6">
+        <header class="flex flex-col gap-1">
           <h1 class="text-[18px] font-bold leading-7 text-foreground">关于</h1>
-          <p class="mt-0.5 text-sm text-muted-foreground">轻量级 Agent 工作台</p>
+          <p class="text-sm leading-5 text-muted-foreground">轻量级 Agent 工作台</p>
         </header>
 
-        <section class="flex items-center gap-3.5 rounded-[4px] border border-border bg-card px-4 py-3.5 shadow-soft">
+        <section class="flex items-center gap-4 rounded-[4px] border border-border bg-card p-4 shadow-soft">
           <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[6px] bg-accent text-foreground">
             <SparklesIcon class="h-6 w-6" />
           </span>
-          <div class="flex min-w-0 flex-col gap-0.5">
+          <div class="flex min-w-0 flex-col gap-1">
             <div class="flex items-center gap-2">
               <span class="text-[18px] font-bold leading-7 text-foreground">To Star</span>
-              <span class="rounded-[3px] bg-muted px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
+              <span class="rounded-[3px] bg-muted px-2 py-0.5 text-[11px] leading-4 tabular-nums text-muted-foreground">
                 v0.1.0
               </span>
             </div>
-            <p class="text-sm text-muted-foreground">
+            <p class="text-[13px] leading-5 text-muted-foreground">
               面向本地桌面环境的轻量级 Agent 工作台，集成模型配置、工具调用与会话管理。
             </p>
           </div>
@@ -77,16 +77,20 @@ export const AboutPage = () => {
             <For each={FEATURES}>
               {(feature, index) => (
                 <div
-                  class={`flex items-start gap-3 px-3.5 py-3 ${
+                  class={`flex items-start gap-3 px-4 py-3 ${
                     index() > 0 ? "border-t border-border" : ""
                   }`}
                 >
-                  <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] bg-muted text-muted-foreground">
+                  <span class="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] bg-muted text-muted-foreground">
                     <Dynamic component={feature.icon} class="h-3.5 w-3.5" />
                   </span>
-                  <div class="flex min-w-0 flex-col gap-0.5">
-                    <span class="text-sm font-medium text-foreground">{feature.title}</span>
-                    <span class="text-sm text-muted-foreground">{feature.description}</span>
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <span class="text-[13px] font-medium leading-5 text-foreground">
+                      {feature.title}
+                    </span>
+                    <span class="text-[13px] leading-5 text-muted-foreground">
+                      {feature.description}
+                    </span>
                   </div>
                 </div>
               )}
@@ -100,14 +104,14 @@ export const AboutPage = () => {
             <For each={INFO}>
               {(item, index) => (
                 <div
-                  class={`flex items-center justify-between gap-4 px-3.5 py-3 ${
+                  class={`flex items-center justify-between gap-4 px-4 py-3 ${
                     index() > 0 ? "border-t border-border" : ""
                   }`}
                 >
-                  <span class="text-sm text-muted-foreground">{item.label}</span>
+                  <span class="text-[13px] leading-5 text-muted-foreground">{item.label}</span>
                   <span
-                    class={`text-right text-sm text-foreground ${
-                      item.label === "包名" ? "font-mono text-[11px]" : ""
+                    class={`text-right text-[13px] leading-5 text-foreground ${
+                      item.label === "包名" ? "font-mono text-[12px]" : ""
                     }`}
                   >
                     {item.value}
@@ -118,17 +122,17 @@ export const AboutPage = () => {
           </div>
         </section>
 
-        <section class="flex items-center justify-between gap-4 rounded-[4px] border border-border bg-card px-3.5 py-3 shadow-soft">
-          <div class="flex min-w-0 items-center gap-2.5">
+        <section class="flex items-center justify-between gap-4 rounded-[4px] border border-border bg-card px-4 py-3 shadow-soft">
+          <div class="flex min-w-0 items-center gap-3">
             <ActivityIcon class="h-4 w-4 shrink-0 text-muted-foreground" />
-            <div class="flex min-w-0 flex-col gap-0.5">
-              <span class="text-sm font-medium text-foreground">源码仓库</span>
-              <span class="truncate font-mono text-[11px] text-muted-foreground">
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class="text-[13px] font-medium leading-5 text-foreground">源码仓库</span>
+              <span class="truncate font-mono text-[12px] leading-4 text-muted-foreground">
                 {REPOSITORY_URL}
               </span>
             </div>
           </div>
-          <Button variant="outline" class="h-8 shrink-0 px-3 text-sm" onClick={openSource}>
+          <Button variant="outline" class="h-8 shrink-0 px-4 text-[13px]" onClick={openSource}>
             打开仓库
           </Button>
         </section>

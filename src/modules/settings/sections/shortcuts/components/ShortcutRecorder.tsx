@@ -42,7 +42,7 @@ export const ShortcutRecorder = (props: ShortcutRecorderProps) => {
   });
 
   return (
-    <div class="flex h-7 items-center rounded-[4px] border border-ring bg-card px-2 text-sm text-muted-foreground">
+    <div class="flex h-8 items-center rounded-[4px] border border-ring bg-card px-3 text-[13px] leading-5 text-muted-foreground">
       按下快捷键…
     </div>
   );

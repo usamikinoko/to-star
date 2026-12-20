@@ -24,23 +24,23 @@ type ProviderModelsSectionProps = {
 
 export const ProviderModelsSection = (props: ProviderModelsSectionProps) => (
   <section class="flex flex-col">
-    <div class="flex items-center justify-between gap-3">
-      <h3 class="text-sm font-semibold leading-5 text-foreground">模型选择</h3>
+    <div class="flex items-center justify-between gap-4">
+      <h3 class="text-sm font-semibold leading-5 text-foreground">模型列表</h3>
       <button
         type="button"
         disabled={props.fetchingModels}
         onClick={props.onFetchModels}
-        class="h-7 rounded-[4px] px-1.5 text-sm font-medium text-primary outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50"
+        class="h-8 rounded-[4px] px-3 text-[13px] font-medium text-primary outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50"
       >
         {props.fetchingModels ? "获取中..." : "获取可用模型"}
       </button>
     </div>
     <Show when={props.fetchError || props.generalError}>
-      <p class="mt-1.5 text-sm leading-5 text-destructive">
+      <p class="mt-2 text-[13px] leading-5 text-destructive">
         {props.fetchError ?? props.generalError}
       </p>
     </Show>
-    <div class="mt-3 flex flex-col gap-2.5">
+    <div class="mt-4 flex flex-col gap-4">
       <For each={props.models}>
         {(model) => (
           <ProviderModelRow
@@ -57,7 +57,7 @@ export const ProviderModelsSection = (props: ProviderModelsSectionProps) => (
     <Button
       variant="outline"
       onClick={props.onAddModel}
-      class="mt-3 h-9 w-full gap-1.5 border-dashed text-sm"
+      class="mt-4 h-9 w-full gap-2 border-dashed text-[13px]"
     >
       <PlusIcon class="h-4 w-4" />
       添加模型

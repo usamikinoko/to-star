@@ -3,6 +3,7 @@ import { logError } from "@/modules/logging/services/logger";
 import { notifyError } from "@/modules/message/state/messageStore";
 import { getErrorMessage } from "@/shared/lib/backend";
 import { cn } from "@/shared/lib/utils";
+import { settingsStyles } from "@/modules/settings/styles/settingsStyles";
 import { appearanceConfig, updateAppearanceConfig } from "../state/preferencesStore";
 import type { ThemeMode } from "../types/preferences.types";
 
@@ -22,30 +23,30 @@ const THEMES: ThemeOption[] = [
 const Swatch = (props: { tone: "light" | "dark" }) => (
   <div
     class={cn(
-      "flex h-14 w-full items-center gap-1.5 rounded-[3px] border px-2.5",
+      "flex h-14 w-full items-center gap-2 rounded-[3px] border px-3",
       props.tone === "dark"
         ? "border-[#343434] bg-[#171717]"
-        : "border-[#e3e3e3] bg-[#f0f0f0]",
+        : "border-[#d8d8d8] bg-[#efefef]",
     )}
   >
     <span
       class={cn(
-        "flex h-6 w-14 flex-col justify-center gap-1 rounded-[2px] border px-1.5",
+        "flex h-7 w-16 flex-col justify-center gap-1 rounded-[3px] border px-2",
         props.tone === "dark"
           ? "border-[#343434] bg-[#202020]"
-          : "border-[#e3e3e3] bg-[#fefefe]",
+          : "border-[#d8d8d8] bg-[#fcfcfc]",
       )}
     >
       <span
         class={cn(
-          "block h-1 w-7 rounded-full",
-          props.tone === "dark" ? "bg-[#9a9a9a]" : "bg-[#b5b5b5]",
+          "block h-1 w-8 rounded-full",
+          props.tone === "dark" ? "bg-[#9a9a9a]" : "bg-[#c1c1c1]",
         )}
       />
       <span
         class={cn(
           "block h-1 w-4 rounded-full",
-          props.tone === "dark" ? "bg-[#4a4a4a]" : "bg-[#d8d8d8]",
+          props.tone === "dark" ? "bg-[#4a4a4a]" : "bg-[#dadada]",
         )}
       />
     </span>
@@ -54,7 +55,7 @@ const Swatch = (props: { tone: "light" | "dark" }) => (
         "ml-auto h-6 w-6 rounded-full border",
         props.tone === "dark"
           ? "border-[#3d3d3d] bg-[#a8a8a8]"
-          : "border-[#dddddd] bg-[#808080]",
+          : "border-[#d0d0d0] bg-[#686868]",
       )}
     />
   </div>
@@ -76,15 +77,15 @@ export const AppearanceSettings = () => {
   };
 
   return (
-    <div class="flex w-full flex-col gap-5">
-      <header class="flex flex-col">
-        <h2 class="text-[18px] font-bold leading-7 text-foreground">外观</h2>
-        <p class="mt-0.5 text-sm text-muted-foreground">选择界面主题，主题会立即应用并保存在本地</p>
+    <div class={settingsStyles.page}>
+      <header class={settingsStyles.header}>
+        <h2 class={settingsStyles.pageTitle}>外观</h2>
+        <p class={settingsStyles.pageSubtitle}>选择界面主题，主题会立即应用并保存在本地</p>
       </header>
 
-      <section class="flex flex-col">
-        <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">界面主题</h3>
-        <div class="grid grid-cols-3 gap-3">
+      <section class={settingsStyles.section}>
+        <h3 class={settingsStyles.sectionTitle}>界面主题</h3>
+        <div class="grid grid-cols-3 gap-4">
           <For each={THEMES}>
             {(option) => {
               const active = () => appearanceConfig().theme === option.value;
@@ -94,7 +95,7 @@ export const AppearanceSettings = () => {
                   type="button"
                   aria-pressed={active()}
                   class={cn(
-                    "flex flex-col gap-2 rounded-[4px] border bg-card p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
+                    "flex flex-col gap-3 rounded-[4px] border bg-card p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
                     active()
                       ? "border-ring shadow-soft"
                       : "border-border hover:border-input hover:bg-accent/40",
@@ -102,18 +103,16 @@ export const AppearanceSettings = () => {
                   onClick={() => void select(option.value)}
                 >
                   {option.preview === "system" ? (
-                    <div class="grid grid-cols-2 gap-1">
+                    <div class="grid grid-cols-2 gap-2">
                       <Swatch tone="light" />
                       <Swatch tone="dark" />
                     </div>
                   ) : (
                     <Swatch tone={option.preview} />
                   )}
-                  <div class="flex flex-col gap-0.5">
-                    <span class="text-sm font-medium text-foreground">{option.label}</span>
-                    <span class="text-sm leading-5 text-muted-foreground">
-                      {option.description}
-                    </span>
+                  <div class="flex flex-col gap-1">
+                    <span class={settingsStyles.label}>{option.label}</span>
+                    <span class={settingsStyles.description}>{option.description}</span>
                   </div>
                 </button>
               );

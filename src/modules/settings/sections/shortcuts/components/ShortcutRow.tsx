@@ -21,15 +21,15 @@ type ShortcutRowProps = {
 
 export const ShortcutRow = (props: ShortcutRowProps) => (
   <div class={cn(props.divided && "border-t border-border")}>
-    <div class="flex min-h-12 items-center justify-between gap-4 px-3.5 py-2">
-      <span class="truncate text-sm text-foreground">{props.item.label}</span>
-      <div class="flex shrink-0 items-center gap-1.5">
+    <div class="flex min-h-12 items-center justify-between gap-4 px-4 py-3">
+      <span class="truncate text-[13px] leading-5 text-foreground">{props.item.label}</span>
+      <div class="flex shrink-0 items-center gap-2">
         <Show when={props.modified && !props.recording}>
           <button
             type="button"
             aria-label="恢复默认快捷键"
             onClick={props.onReset}
-            class="flex h-7 w-7 items-center justify-center rounded-[4px] text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
+            class="flex h-8 w-8 items-center justify-center rounded-[4px] text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
           >
             <RotateCcwIcon class="h-3.5 w-3.5" />
           </button>
@@ -40,7 +40,7 @@ export const ShortcutRow = (props: ShortcutRowProps) => (
             <button
               type="button"
               onClick={props.onStartRecord}
-              class="flex h-7 items-center gap-1 rounded-[4px] px-1.5 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+              class="flex h-8 items-center gap-1 rounded-[4px] px-2 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
             >
               <For each={formatHotkeyKeys(props.combo)}>
                 {(key) => <ShortcutKeycap label={key} />}
@@ -53,7 +53,7 @@ export const ShortcutRow = (props: ShortcutRowProps) => (
       </div>
     </div>
     <Show when={props.error}>
-      <p class="px-3.5 pb-2 text-sm text-destructive">{props.error}</p>
+      <p class="px-4 pb-3 text-[13px] leading-5 text-destructive">{props.error}</p>
     </Show>
   </div>
 );

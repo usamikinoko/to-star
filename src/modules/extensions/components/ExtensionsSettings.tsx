@@ -8,6 +8,7 @@ import { askConfirm } from "@/shared/ui/confirm";
 import { PlusIcon } from "@/shared/ui/icons/ActionIcons";
 import type { FloatingAnchor } from "@/shared/ui/floating-card";
 import { tabStore } from "@/modules/tabs/state/tabStore";
+import { settingsStyles } from "@/modules/settings/styles/settingsStyles";
 import { EXTENSION_KIND_ORDER, EXTENSION_META } from "../config/extensionKinds";
 import { extensionStore } from "../state/extensionStore";
 import type { ExtensionItem, ExtensionKind } from "../types/extension.types";
@@ -101,15 +102,15 @@ export const ExtensionsSettings = () => {
   };
 
   return (
-    <div class="flex w-full flex-col gap-5">
-      <header class="flex flex-col">
-        <h2 class="text-[18px] font-bold leading-7 text-foreground">拓展</h2>
-        <p class="mt-0.5 text-sm text-muted-foreground">
+    <div class={settingsStyles.page}>
+      <header class={settingsStyles.header}>
+        <h2 class={settingsStyles.pageTitle}>拓展</h2>
+        <p class={settingsStyles.pageSubtitle}>
           管理本地技能、工具、提示词与 MCP 拓展
         </p>
       </header>
 
-      <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="拓展切换">
+      <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="拓展切换">
         <For each={EXTENSION_KIND_ORDER}>
           {(item) => {
             const info = EXTENSION_META[item];
@@ -119,7 +120,7 @@ export const ExtensionsSettings = () => {
                 role="tab"
                 aria-selected={kind() === item}
                 class={cn(
-                  "flex h-8 items-center gap-1.5 rounded-[4px] border px-2.5 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
+                  "flex h-8 items-center gap-2 rounded-[4px] border px-3 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
                   kind() === item
                     ? "border-border bg-accent text-foreground"
                     : "border-border bg-card text-muted-foreground hover:bg-accent/70 hover:text-foreground",
@@ -134,29 +135,25 @@ export const ExtensionsSettings = () => {
         </For>
       </div>
 
-      <section class="flex flex-col">
-        <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">拓展设置</h3>
+      <section class={settingsStyles.section}>
+        <h3 class={settingsStyles.sectionTitle}>拓展设置</h3>
         <Show when={manageable()}>
           <Button
             variant="outline"
             onClick={handleAdd}
-            class="mb-3 h-9 w-full gap-1.5 px-3.5 text-sm"
+            class="mb-4 h-9 w-full gap-2 px-4 text-[13px]"
           >
             <PlusIcon class="h-4 w-4" />
             {meta().addLabel}
           </Button>
         </Show>
-        <div class="overflow-hidden rounded-[4px] border border-border bg-card shadow-soft">
+        <div class={settingsStyles.card}>
           <Switch>
             <Match when={loading()}>
-              <div class="flex h-16 items-center justify-center text-sm text-muted-foreground">
-                加载中...
-              </div>
+              <div class={settingsStyles.emptyState}>加载中...</div>
             </Match>
             <Match when={currentItems().length === 0}>
-              <div class="flex h-16 items-center justify-center text-sm text-muted-foreground">
-                暂无{meta().plural}
-              </div>
+              <div class={settingsStyles.emptyState}>暂无{meta().plural}</div>
             </Match>
             <Match when={currentItems().length > 0}>
               <For each={currentItems()}>

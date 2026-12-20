@@ -199,15 +199,15 @@ export const GlobalSearchDialog = () => {
               setActiveIndex(0);
             }}
             onKeyDown={handleKeyDown}
-            class="h-9 w-full rounded-[4px] border border-border bg-card pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/15"
+            class="h-9 w-full rounded-[4px] border border-border bg-card pl-9 pr-3 text-[13px] leading-5 text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/15"
           />
         </div>
 
-        <div class="max-h-[360px] min-h-[140px] overflow-y-auto rounded-[4px] border border-border bg-card">
+        <div class="max-h-[360px] min-h-[144px] overflow-y-auto rounded-[4px] border border-border bg-card">
           <Show
             when={!loading() && items().length > 0}
             fallback={
-              <div class="flex h-28 items-center justify-center text-sm text-muted-foreground">
+              <div class="flex h-28 items-center justify-center text-[13px] text-muted-foreground">
                 {loading() ? "搜索中..." : "无匹配结果"}
               </div>
             }
@@ -216,7 +216,7 @@ export const GlobalSearchDialog = () => {
               {(item, index) => (
                 <>
                   <Show when={index() === 0 || items()[index() - 1].group !== item.group}>
-                    <div class="px-3 pb-1 pt-2 text-[10px] font-medium text-muted-foreground">
+                    <div class="px-3 pb-1 pt-2 text-[12px] font-medium leading-4 text-muted-foreground">
                       {item.group}
                     </div>
                   </Show>
@@ -224,9 +224,9 @@ export const GlobalSearchDialog = () => {
                     type="button"
                     data-search-index={index()}
                     class={cn(
-                      "flex h-8 w-full items-center gap-2 px-3 text-left text-[13px] outline-none transition-colors",
+                      "flex h-9 w-full items-center gap-2 px-3 text-left text-[13px] leading-5 outline-none transition-colors",
                       index() === activeIndex()
-                        ? "bg-accent text-foreground"
+                        ? "bg-accent text-accent-foreground"
                         : "text-foreground/80 hover:bg-accent/60",
                     )}
                     onMouseEnter={() => setActiveIndex(index())}
@@ -235,7 +235,7 @@ export const GlobalSearchDialog = () => {
                     <Dynamic component={item.icon} class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     <span class="min-w-0 flex-1 truncate">{item.label}</span>
                     <Show when={item.description}>
-                      <span class="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                      <span class="shrink-0 text-[12px] tabular-nums text-muted-foreground">
                         {item.description}
                       </span>
                     </Show>

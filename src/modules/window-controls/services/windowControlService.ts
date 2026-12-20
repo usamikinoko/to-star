@@ -17,5 +17,8 @@ export const minimizeWindow = () =>
 export const toggleMaximizeWindow = () =>
   runWindowAction((appWindow) => appWindow.toggleMaximize());
 
+export const startDraggingWindow = () =>
+  runWindowAction((appWindow) => appWindow.startDragging());
+
 export const closeWindow = () =>
   runWindowAction((appWindow) => appWindow.close());

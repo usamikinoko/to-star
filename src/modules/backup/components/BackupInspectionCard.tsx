@@ -20,22 +20,22 @@ const formatDate = (at: number) => {
 };
 
 export const BackupInspectionCard = (props: BackupInspectionCardProps) => (
-  <div class="rounded-[4px] border border-border bg-muted/30 px-3 py-2.5">
+  <div class="rounded-[4px] border border-border bg-muted/30 px-4 py-3">
     <div class="flex flex-wrap items-center gap-2">
-      <span class="text-sm font-medium text-foreground">校验通过</span>
-      <span class="rounded-[3px] bg-card px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground shadow-soft">
+      <span class="text-[13px] font-medium leading-5 text-foreground">校验通过</span>
+      <span class="rounded-[3px] bg-card px-2 py-0.5 text-[11px] tabular-nums leading-4 text-muted-foreground shadow-soft">
         v{props.inspection.formatVersion}
       </span>
       <Show when={props.inspection.migrated}>
-        <span class="rounded-[3px] bg-card px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-soft">
+        <span class="rounded-[3px] bg-card px-2 py-0.5 text-[11px] leading-4 text-muted-foreground shadow-soft">
           已从旧版迁移
         </span>
       </Show>
-      <span class="ml-auto text-[11px] tabular-nums text-muted-foreground">
+      <span class="ml-auto text-[12px] tabular-nums leading-4 text-muted-foreground">
         {formatDate(props.inspection.createdAt)}
       </span>
     </div>
-    <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground">
+    <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-[13px] leading-5 text-muted-foreground">
       <div class="flex items-center justify-between gap-3">
         <dt>提供商 / 模型</dt>
         <dd class="tabular-nums text-foreground/85">

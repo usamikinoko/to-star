@@ -38,6 +38,10 @@ const config: Config = {
           DEFAULT: token("destructive"),
           foreground: token("destructive-foreground"),
         },
+        keycap: {
+          DEFAULT: token("keycap"),
+          foreground: token("keycap-foreground"),
+        },
         border: token("border"),
         input: token("input"),
         ring: token("ring"),

@@ -1,8 +1,7 @@
-import { For } from "solid-js";
 import { cn } from "@/shared/lib/utils";
-import { ChevronDownIcon } from "@/shared/ui/icons/AppIcons";
+import { SelectField } from "@/shared/ui/select";
 import { API_PROTOCOL_OPTIONS } from "../config/providerOptions";
-import { providerInputClass, providerSelectClass } from "../styles/providerFormStyles";
+import { providerInputClass } from "../styles/providerFormStyles";
 import type {
   ApiProtocol,
   ProviderFormDraft,
@@ -48,20 +47,12 @@ export const ProviderFormFields = (props: ProviderFormFieldsProps) => (
       />
     </ProviderFormField>
     <ProviderFormField label="API 协议">
-      <div class="relative">
-        <select
-          value={props.draft.protocol}
-          onChange={(event) =>
-            props.onFieldChange({ protocol: event.currentTarget.value as ApiProtocol })
-          }
-          class={providerSelectClass}
-        >
-          <For each={API_PROTOCOL_OPTIONS}>
-            {(option) => <option value={option.value}>{option.label}</option>}
-          </For>
-        </select>
-        <ChevronDownIcon class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-      </div>
+      <SelectField
+        ariaLabel="API 协议"
+        value={props.draft.protocol}
+        options={API_PROTOCOL_OPTIONS}
+        onChange={(value) => props.onFieldChange({ protocol: value as ApiProtocol })}
+      />
     </ProviderFormField>
     <ProviderFormField label="API KEY">
       <input

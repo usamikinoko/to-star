@@ -275,7 +275,7 @@ export const WorkspacePage = () => {
             <span class="min-w-0 truncate text-[13px] font-medium text-foreground">
               {activeSession()?.title || activeSummary()?.title || "新会话"}
             </span>
-            <div class="flex shrink-0 items-center gap-2.5">
+            <div class="flex shrink-0 items-center gap-3">
               <span class="text-[11.5px] tabular-nums text-muted-foreground">
                 {status()}
               </span>
@@ -283,7 +283,7 @@ export const WorkspacePage = () => {
                 type="button"
                 aria-label="工作区权限"
                 title="工作区权限"
-                class="inline-flex h-7 items-center gap-1 rounded-[4px] px-2 text-[11px] text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+                class="inline-flex h-8 items-center gap-2 rounded-[4px] px-3 text-[12px] leading-4 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
                 onClick={() => setSecurityOpen(true)}
               >
                 <ShieldIcon class="h-3.5 w-3.5" />

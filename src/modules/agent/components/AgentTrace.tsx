@@ -315,7 +315,7 @@ export const AgentTrace = (props: AgentTraceProps) => {
                             {task()}
                           </p>
                           <Show when={dependsOn().length > 0}>
-                            <div class="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                            <div class="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
                               <span class="shrink-0 font-medium">依赖</span>
                               <span class="min-w-0 truncate font-mono">
                                 {dependsOn().join(" → ")}

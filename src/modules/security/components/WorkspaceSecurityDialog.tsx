@@ -3,7 +3,8 @@ import { getErrorMessage } from "@/shared/lib/backend";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Modal } from "@/shared/ui/modal";
-import { ChevronDownIcon } from "@/shared/ui/icons/AppIcons";
+import { SelectField } from "@/shared/ui/select";
+import { settingsStyles } from "@/modules/settings/styles/settingsStyles";
 import {
   getToolSecurityConfig,
   normalizeSecurityConfig,
@@ -18,8 +19,17 @@ import type {
   WorkspaceOverride,
 } from "../types/security.types";
 
-const selectClass =
-  "h-9 w-full appearance-none rounded-[4px] border border-border bg-card px-3 pr-8 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/15 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
+const FILE_OPTIONS = [
+  { value: "write", label: "读写" },
+  { value: "read", label: "只读" },
+  { value: "deny", label: "禁用" },
+];
+
+const SHELL_OPTIONS = [
+  { value: "ask", label: "每次确认" },
+  { value: "allow", label: "直接允许" },
+  { value: "deny", label: "禁用" },
+];
 
 type WorkspaceSecurityDialogProps = {
   open: boolean;
@@ -122,14 +132,14 @@ export const WorkspaceSecurityDialog = (props: WorkspaceSecurityDialogProps) => 
             variant="outline"
             disabled={saving()}
             onClick={close}
-            class="h-8 px-3.5 text-sm"
+            class={settingsStyles.button}
           >
             取消
           </Button>
           <Button
             disabled={loading() || saving()}
             onClick={() => void submit()}
-            class="h-8 px-3.5 text-sm"
+            class={settingsStyles.button}
           >
             {saving() ? "保存中..." : "保存"}
           </Button>
@@ -137,9 +147,9 @@ export const WorkspaceSecurityDialog = (props: WorkspaceSecurityDialogProps) => 
       }
     >
       <div class="flex flex-col gap-4">
-        <div class="flex flex-col gap-1.5">
-          <span class="text-sm font-medium text-foreground">工作区目录</span>
-          <div class="rounded-[4px] border border-border bg-muted/40 px-3 py-2 font-mono text-[11px] leading-4 text-muted-foreground break-all">
+        <div class={settingsStyles.field}>
+          <span class={settingsStyles.label}>工作区目录</span>
+          <div class="break-all rounded-[4px] border border-border bg-muted/40 px-3 py-2 font-mono text-[12px] leading-4 text-muted-foreground">
             {props.workspace || "浏览器本地会话"}
           </div>
         </div>
@@ -147,15 +157,13 @@ export const WorkspaceSecurityDialog = (props: WorkspaceSecurityDialogProps) => 
         <Show
           when={!loading()}
           fallback={
-            <div class="flex h-16 items-center justify-center rounded-[4px] border border-border bg-card text-sm text-muted-foreground">
-              加载中...
-            </div>
+            <div class={cn(settingsStyles.card, settingsStyles.emptyState)}>加载中...</div>
           }
         >
-          <div class="flex items-center justify-between gap-4 rounded-[4px] border border-border bg-card px-3.5 py-3">
-            <div class="flex min-w-0 flex-col gap-0.5">
-              <span class="text-sm font-medium text-foreground">继承全局策略</span>
-              <span class="text-sm text-muted-foreground">
+          <div class={cn(settingsStyles.card, settingsStyles.cardRow)}>
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class={settingsStyles.label}>继承全局策略</span>
+              <span class={settingsStyles.description}>
                 {inherit()
                   ? `当前跟随全局：${global()?.fileMode === "read" ? "只读" : global()?.fileMode === "deny" ? "禁用" : "读写"}文件 · ${global()?.shellMode === "allow" ? "直接允许" : global()?.shellMode === "deny" ? "禁用" : "每次确认"}命令`
                   : "仅对当前工作区覆盖文件与命令权限"}
@@ -183,63 +191,51 @@ export const WorkspaceSecurityDialog = (props: WorkspaceSecurityDialogProps) => 
           </div>
 
           <Show when={!inherit()}>
-            <div class="overflow-hidden rounded-[4px] border border-border bg-card">
-              <div class="flex items-center justify-between gap-4 border-b border-border px-3.5 py-3">
-                <div class="flex min-w-0 flex-col gap-0.5">
-                  <span class="text-sm font-medium text-foreground">文件工具权限</span>
-                  <span class="text-sm text-muted-foreground">读写、只读或完全禁用</span>
+            <div class={settingsStyles.card}>
+              <div class={cn(settingsStyles.cardRow, "border-b border-border")}>
+                <div class="flex min-w-0 flex-col gap-1">
+                  <span class={settingsStyles.label}>文件工具权限</span>
+                  <span class={settingsStyles.description}>读写、只读或完全禁用</span>
                 </div>
-                <div class="relative w-40 shrink-0">
-                  <select
-                    aria-label="工作区文件工具权限"
-                    value={policy().fileMode}
-                    disabled={saving()}
-                    onChange={(event) =>
-                      setPolicy((current) => ({
-                        ...current,
-                        fileMode: event.currentTarget.value as FileToolMode,
-                      }))
-                    }
-                    class={selectClass}
-                  >
-                    <option value="write">读写</option>
-                    <option value="read">只读</option>
-                    <option value="deny">禁用</option>
-                  </select>
-                  <ChevronDownIcon class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                </div>
+                <SelectField
+                  ariaLabel="工作区文件工具权限"
+                  class="w-40 shrink-0"
+                  value={policy().fileMode}
+                  options={FILE_OPTIONS}
+                  disabled={saving()}
+                  onChange={(value) =>
+                    setPolicy((current) => ({
+                      ...current,
+                      fileMode: value as FileToolMode,
+                    }))
+                  }
+                />
               </div>
 
-              <div class="flex items-center justify-between gap-4 border-b border-border px-3.5 py-3">
-                <div class="flex min-w-0 flex-col gap-0.5">
-                  <span class="text-sm font-medium text-foreground">命令执行权限</span>
-                  <span class="text-sm text-muted-foreground">PowerShell 确认策略</span>
+              <div class={cn(settingsStyles.cardRow, "border-b border-border")}>
+                <div class="flex min-w-0 flex-col gap-1">
+                  <span class={settingsStyles.label}>命令执行权限</span>
+                  <span class={settingsStyles.description}>PowerShell 确认策略</span>
                 </div>
-                <div class="relative w-40 shrink-0">
-                  <select
-                    aria-label="工作区命令执行权限"
-                    value={policy().shellMode}
-                    disabled={saving()}
-                    onChange={(event) =>
-                      setPolicy((current) => ({
-                        ...current,
-                        shellMode: event.currentTarget.value as ShellToolMode,
-                      }))
-                    }
-                    class={selectClass}
-                  >
-                    <option value="ask">每次确认</option>
-                    <option value="allow">直接允许</option>
-                    <option value="deny">禁用</option>
-                  </select>
-                  <ChevronDownIcon class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                </div>
+                <SelectField
+                  ariaLabel="工作区命令执行权限"
+                  class="w-40 shrink-0"
+                  value={policy().shellMode}
+                  options={SHELL_OPTIONS}
+                  disabled={saving()}
+                  onChange={(value) =>
+                    setPolicy((current) => ({
+                      ...current,
+                      shellMode: value as ShellToolMode,
+                    }))
+                  }
+                />
               </div>
 
-              <div class="flex items-center justify-between gap-4 px-3.5 py-3">
-                <div class="flex min-w-0 flex-col gap-0.5">
-                  <span class="text-sm font-medium text-foreground">危险操作确认</span>
-                  <span class="text-sm text-muted-foreground">删除或高风险命令前确认</span>
+              <div class={settingsStyles.cardRow}>
+                <div class="flex min-w-0 flex-col gap-1">
+                  <span class={settingsStyles.label}>危险操作确认</span>
+                  <span class={settingsStyles.description}>删除或高风险命令前确认</span>
                 </div>
                 <button
                   type="button"
@@ -271,7 +267,7 @@ export const WorkspaceSecurityDialog = (props: WorkspaceSecurityDialogProps) => 
         </Show>
 
         <Show when={error()}>
-          <p class="text-sm leading-5 text-destructive">{error()}</p>
+          <p class="text-[13px] leading-5 text-destructive">{error()}</p>
         </Show>
       </div>
     </Modal>

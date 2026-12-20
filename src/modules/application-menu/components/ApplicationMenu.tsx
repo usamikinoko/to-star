@@ -25,7 +25,7 @@ import {
 import type { ApplicationMenuItem } from "../types/menu.types";
 
 const MenuKeycap = (props: { label: string }) => (
-  <span class="flex h-5 min-w-5 items-center justify-center rounded-[3px] bg-secondary px-1.5 text-[11px] font-medium leading-none text-secondary-foreground">
+  <span class="flex h-5 min-w-5 items-center justify-center rounded-[3px] bg-keycap px-1.5 text-[11px] font-medium leading-none text-keycap-foreground">
     {props.label}
   </span>
 );

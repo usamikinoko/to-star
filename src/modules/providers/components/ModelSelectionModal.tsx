@@ -71,14 +71,14 @@ export const ModelSelectionModal = (props: ModelSelectionModalProps) => {
           <Button
             variant="outline"
             onClick={props.onClose}
-            class="h-8 px-3.5 text-sm"
+            class="h-8 px-4 text-[13px]"
           >
             取消
           </Button>
           <Button
             disabled={selected().size === 0}
             onClick={handleConfirm}
-            class="h-8 px-3.5 text-sm"
+            class="h-8 px-4 text-[13px]"
           >
             确认
           </Button>
@@ -92,11 +92,11 @@ export const ModelSelectionModal = (props: ModelSelectionModalProps) => {
         placeholder="搜索模型"
         buttonLabel="搜索模型"
       />
-      <div class="mt-3 max-h-[320px] overflow-y-auto rounded-[4px] border border-border">
+      <div class="mt-4 max-h-[320px] overflow-y-auto rounded-[4px] border border-border">
         <Show
           when={filteredModels().length > 0}
           fallback={
-            <div class="flex h-20 items-center justify-center text-sm text-muted-foreground">
+            <div class="flex h-20 items-center justify-center text-[13px] text-muted-foreground">
               未获取到可用模型
             </div>
           }
@@ -108,7 +108,7 @@ export const ModelSelectionModal = (props: ModelSelectionModalProps) => {
               return (
                 <label
                   class={cn(
-                    "flex min-h-10 items-center gap-2.5 border-b border-border px-3 py-2 text-sm last:border-b-0",
+                    "flex min-h-10 items-center gap-2 border-b border-border px-4 py-2 text-[13px] last:border-b-0",
                     exists()
                       ? "cursor-not-allowed bg-muted/40 text-muted-foreground"
                       : "cursor-pointer text-foreground hover:bg-muted",

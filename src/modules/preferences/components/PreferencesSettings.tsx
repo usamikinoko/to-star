@@ -3,6 +3,7 @@ import { logError } from "@/modules/logging/services/logger";
 import { notifyError } from "@/modules/message/state/messageStore";
 import { getErrorMessage } from "@/shared/lib/backend";
 import { cn } from "@/shared/lib/utils";
+import { settingsStyles } from "@/modules/settings/styles/settingsStyles";
 import { uiPreferences, updateUiPreferences } from "../state/preferencesStore";
 import type { UiPreferences } from "../types/preferences.types";
 
@@ -42,26 +43,26 @@ export const PreferencesSettings = () => {
   };
 
   return (
-    <div class="flex w-full flex-col gap-5">
-      <header class="flex flex-col">
-        <h2 class="text-[18px] font-bold leading-7 text-foreground">偏好设置</h2>
-        <p class="mt-0.5 text-sm text-muted-foreground">调整工作区使用偏好与输入习惯</p>
+    <div class={settingsStyles.page}>
+      <header class={settingsStyles.header}>
+        <h2 class={settingsStyles.pageTitle}>偏好设置</h2>
+        <p class={settingsStyles.pageSubtitle}>调整工作区使用偏好与输入习惯</p>
       </header>
 
-      <section class="flex flex-col">
-        <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">工作区与输入</h3>
-        <div class="overflow-hidden rounded-[4px] border border-border bg-card shadow-soft">
+      <section class={settingsStyles.section}>
+        <h3 class={settingsStyles.sectionTitle}>工作区与输入</h3>
+        <div class={settingsStyles.card}>
           <For each={ROWS}>
             {(row, index) => (
               <div
                 class={cn(
-                  "flex items-center justify-between gap-4 px-3.5 py-3",
+                  settingsStyles.cardRow,
                   index() > 0 && "border-t border-border",
                 )}
               >
-                <div class="flex min-w-0 flex-col gap-0.5">
-                  <span class="text-sm font-medium text-foreground">{row.label}</span>
-                  <span class="text-sm text-muted-foreground">{row.description}</span>
+                <div class="flex min-w-0 flex-col gap-1">
+                  <span class={settingsStyles.label}>{row.label}</span>
+                  <span class={settingsStyles.description}>{row.description}</span>
                 </div>
                 <button
                   type="button"

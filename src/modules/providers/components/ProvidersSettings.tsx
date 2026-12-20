@@ -5,6 +5,7 @@ import { getErrorMessage } from "@/shared/lib/backend";
 import { Button } from "@/shared/ui/button";
 import { askConfirm } from "@/shared/ui/confirm";
 import { PlusIcon } from "@/shared/ui/icons/ActionIcons";
+import { settingsStyles } from "@/modules/settings/styles/settingsStyles";
 import { deleteProvider, listProviders } from "../services/providerService";
 import type { ProviderConfig } from "../types/provider.types";
 import { ProviderConfigModal } from "./ProviderConfigModal";
@@ -47,7 +48,7 @@ export const ProvidersSettings = () => {
     setEditingProvider(undefined);
     const confirmed = await askConfirm({
       title: "删除提供商",
-      message: `确定删除「${provider.name}」吗？此操作不可撤销。`,
+      message: `确认删除「${provider.name}」？此操作不可撤销。`,
       confirmText: "删除",
       danger: true,
     });
@@ -69,37 +70,33 @@ export const ProvidersSettings = () => {
   };
 
   return (
-    <div class="flex w-full flex-col gap-5">
-      <header class="flex flex-col">
-        <h2 class="text-[18px] font-bold leading-7 text-foreground">提供商</h2>
-        <p class="mt-0.5 text-sm text-muted-foreground">管理模型服务提供商</p>
+    <div class={settingsStyles.page}>
+      <header class={settingsStyles.header}>
+        <h2 class={settingsStyles.pageTitle}>提供商</h2>
+        <p class={settingsStyles.pageSubtitle}>管理模型服务提供商</p>
       </header>
       <Button
         variant="outline"
         onClick={() => setEditingProvider(null)}
-        class="h-9 w-full gap-1.5 px-3.5 text-sm"
+        class="h-9 w-full gap-2 px-4 text-[13px]"
       >
         <PlusIcon class="h-4 w-4" />
         新增提供商
       </Button>
-      <section class="flex flex-col">
-        <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">已连接的提供商</h3>
-        <div class="overflow-hidden rounded-[4px] border border-border bg-card shadow-soft">
+      <section class={settingsStyles.section}>
+        <h3 class={settingsStyles.sectionTitle}>已添加的提供商</h3>
+        <div class={settingsStyles.card}>
           <Switch>
             <Match when={loading()}>
-              <div class="flex h-16 items-center justify-center text-sm text-muted-foreground">
-                加载中...
-              </div>
+              <div class={settingsStyles.emptyState}>加载中...</div>
             </Match>
             <Match when={loadError()}>
-              <div class="flex min-h-16 items-center justify-center px-4 py-3 text-sm text-destructive">
+              <div class="flex min-h-16 items-center justify-center px-4 py-3 text-center text-[13px] leading-5 text-destructive">
                 {loadError()}
               </div>
             </Match>
             <Match when={providers().length === 0}>
-              <div class="flex h-16 items-center justify-center text-sm text-muted-foreground">
-                暂无提供商
-              </div>
+              <div class={settingsStyles.emptyState}>暂无提供商</div>
             </Match>
             <Match when={providers().length > 0}>
               <For each={providers()}>

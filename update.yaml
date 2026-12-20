@@ -205,3 +205,15 @@
   "22:45":
     type: feat
     description: 新增全局搜索面板与快捷键入口
+  "23:05":
+    type: fix
+    description: 修复自定义窗口栏拖拽移动失效
+  "23:06":
+    type: style
+    description: 优化亮色色板与菜单按键方块对比度
+  "23:07":
+    type: style
+    description: 统一设置页字号与表单下拉样式
+  "23:08":
+    type: style
+    description: 按4px间距系统优化新增界面布局

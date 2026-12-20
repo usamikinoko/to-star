@@ -4,25 +4,27 @@
 
 @layer base {
   :root {
-    --color-background: 240 240 240;
-    --color-foreground: 31 31 31;
-    --color-card: 254 254 254;
-    --color-card-foreground: 31 31 31;
-    --color-popover: 254 254 254;
-    --color-popover-foreground: 31 31 31;
-    --color-primary: 128 128 128;
+    --color-background: 239 239 239;
+    --color-foreground: 28 28 28;
+    --color-card: 252 252 252;
+    --color-card-foreground: 28 28 28;
+    --color-popover: 255 255 255;
+    --color-popover-foreground: 28 28 28;
+    --color-primary: 104 104 104;
     --color-primary-foreground: 255 255 255;
-    --color-secondary: 235 235 235;
-    --color-secondary-foreground: 31 31 31;
-    --color-muted: 245 245 245;
-    --color-muted-foreground: 115 115 115;
-    --color-accent: 237 237 237;
-    --color-accent-foreground: 31 31 31;
-    --color-destructive: 220 76 76;
+    --color-secondary: 230 230 230;
+    --color-secondary-foreground: 38 38 38;
+    --color-muted: 244 244 244;
+    --color-muted-foreground: 104 104 104;
+    --color-accent: 222 222 222;
+    --color-accent-foreground: 24 24 24;
+    --color-keycap: 206 206 206;
+    --color-keycap-foreground: 58 58 58;
+    --color-destructive: 205 68 68;
     --color-destructive-foreground: 255 255 255;
-    --color-border: 227 227 227;
-    --color-input: 221 221 221;
-    --color-ring: 128 128 128;
+    --color-border: 216 216 216;
+    --color-input: 208 208 208;
+    --color-ring: 124 124 124;
   }
 
   html.dark {
@@ -40,6 +42,8 @@
     --color-muted-foreground: 154 154 154;
     --color-accent: 46 46 46;
     --color-accent-foreground: 245 245 245;
+    --color-keycap: 28 28 28;
+    --color-keycap-foreground: 200 200 200;
     --color-destructive: 224 91 91;
     --color-destructive-foreground: 255 255 255;
     --color-border: 52 52 52;
@@ -101,6 +105,27 @@
     display: none;
     width: 0;
     height: 0;
+  }
+
+  input[type="number"].no-spin {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"].no-spin::-webkit-outer-spin-button,
+  input[type="number"].no-spin::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .settings-content .text-sm:not(h2):not(h3) {
+    font-size: 13px;
+    line-height: 1.25rem;
+  }
+
+  .settings-content header > p.text-sm {
+    font-size: 14px;
+    line-height: 1.25rem;
   }
 }
 

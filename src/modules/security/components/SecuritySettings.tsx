@@ -3,7 +3,8 @@ import { logError } from "@/modules/logging/services/logger";
 import { notifyError, notifyInfo } from "@/modules/message/state/messageStore";
 import { getErrorMessage } from "@/shared/lib/backend";
 import { cn } from "@/shared/lib/utils";
-import { ChevronDownIcon } from "@/shared/ui/icons/AppIcons";
+import { SelectField } from "@/shared/ui/select";
+import { settingsStyles } from "@/modules/settings/styles/settingsStyles";
 import {
   DEFAULT_SECURITY_CONFIG,
   getToolSecurityConfig,
@@ -17,11 +18,17 @@ import type {
   ToolSecurityConfig,
 } from "../types/security.types";
 
-const selectClass =
-  "h-9 w-full appearance-none rounded-[4px] border border-border bg-card px-3 pr-8 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/15 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
+const FILE_OPTIONS = [
+  { value: "write", label: "读写" },
+  { value: "read", label: "只读" },
+  { value: "deny", label: "禁用" },
+];
 
-const textareaClass =
-  "min-h-[68px] w-full resize-y rounded-[4px] border border-border bg-card px-3 py-2 text-sm leading-5 text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/15 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
+const SHELL_OPTIONS = [
+  { value: "ask", label: "每次确认" },
+  { value: "allow", label: "直接允许" },
+  { value: "deny", label: "禁用" },
+];
 
 const fileLabel = (mode: FileToolMode) =>
   mode === "deny" ? "禁用文件工具" : mode === "read" ? "只读" : "读写";
@@ -115,83 +122,61 @@ export const SecuritySettings = () => {
   const overrides = () => Object.entries(config().workspaces);
 
   return (
-    <div class="flex w-full flex-col gap-5">
-      <header class="flex flex-col">
-        <h2 class="text-[18px] font-bold leading-7 text-foreground">安全与权限</h2>
-        <p class="mt-0.5 text-sm text-muted-foreground">
-          控制工作区文件工具、命令执行边界与危险操作确认
-        </p>
+    <div class={settingsStyles.page}>
+      <header class={settingsStyles.header}>
+        <h2 class={settingsStyles.pageTitle}>安全与权限</h2>
+        <p class={settingsStyles.pageSubtitle}>控制工作区文件工具、命令执行边界与危险操作确认</p>
       </header>
 
       <Show
         when={!loading()}
-        fallback={
-          <div class="flex h-16 items-center justify-center rounded-[4px] border border-border bg-card text-sm text-muted-foreground shadow-soft">
-            加载中...
-          </div>
-        }
+        fallback={<div class={cn(settingsStyles.card, settingsStyles.emptyState)}>加载中...</div>}
       >
-        <section class="flex flex-col">
-          <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">全局默认策略</h3>
-          <div class="overflow-hidden rounded-[4px] border border-border bg-card shadow-soft">
-            <div class="flex items-center justify-between gap-4 border-b border-border px-3.5 py-3">
-              <div class="flex min-w-0 flex-col gap-0.5">
-                <span class="text-sm font-medium text-foreground">文件工具权限</span>
-                <span class="text-sm text-muted-foreground">
+        <section class={settingsStyles.section}>
+          <h3 class={settingsStyles.sectionTitle}>全局默认策略</h3>
+          <div class={settingsStyles.card}>
+            <div class={cn(settingsStyles.cardRow, "border-b border-border")}>
+              <div class="flex min-w-0 flex-col gap-1">
+                <span class={settingsStyles.label}>文件工具权限</span>
+                <span class={settingsStyles.description}>
                   所有文件工具都被限制在当前工作区目录内
                 </span>
               </div>
-              <div class="relative w-44 shrink-0">
-                <select
-                  aria-label="文件工具权限"
-                  value={config().global.fileMode}
-                  disabled={saving()}
-                  onChange={(event) =>
-                    persistGlobal(
-                      currentGlobal({ fileMode: event.currentTarget.value as FileToolMode }),
-                    )
-                  }
-                  class={selectClass}
-                >
-                  <option value="write">读写</option>
-                  <option value="read">只读</option>
-                  <option value="deny">禁用</option>
-                </select>
-                <ChevronDownIcon class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              </div>
+              <SelectField
+                ariaLabel="文件工具权限"
+                class="w-44 shrink-0"
+                value={config().global.fileMode}
+                options={FILE_OPTIONS}
+                disabled={saving()}
+                onChange={(value) =>
+                  persistGlobal(currentGlobal({ fileMode: value as FileToolMode }))
+                }
+              />
             </div>
 
-            <div class="flex items-center justify-between gap-4 border-b border-border px-3.5 py-3">
-              <div class="flex min-w-0 flex-col gap-0.5">
-                <span class="text-sm font-medium text-foreground">命令执行权限</span>
-                <span class="text-sm text-muted-foreground">
+            <div class={cn(settingsStyles.cardRow, "border-b border-border")}>
+              <div class="flex min-w-0 flex-col gap-1">
+                <span class={settingsStyles.label}>命令执行权限</span>
+                <span class={settingsStyles.description}>
                   控制 PowerShell 工具是否需要逐次确认
                 </span>
               </div>
-              <div class="relative w-44 shrink-0">
-                <select
-                  aria-label="命令执行权限"
-                  value={config().global.shellMode}
-                  disabled={saving()}
-                  onChange={(event) =>
-                    persistGlobal(
-                      currentGlobal({ shellMode: event.currentTarget.value as ShellToolMode }),
-                    )
-                  }
-                  class={selectClass}
-                >
-                  <option value="ask">每次确认</option>
-                  <option value="allow">直接允许</option>
-                  <option value="deny">禁用</option>
-                </select>
-                <ChevronDownIcon class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              </div>
+              <SelectField
+                ariaLabel="命令执行权限"
+                class="w-44 shrink-0"
+                value={config().global.shellMode}
+                options={SHELL_OPTIONS}
+                disabled={saving()}
+                onChange={(value) =>
+                  persistGlobal(currentGlobal({ shellMode: value as ShellToolMode }))
+                }
+              />
             </div>
 
-            <div class="flex items-center justify-between gap-4 border-b border-border px-3.5 py-3">
-              <div class="flex min-w-0 flex-col gap-0.5">
-                <span class="text-sm font-medium text-foreground">危险操作确认</span>
-                <span class="text-sm text-muted-foreground">
+            <div class={cn(settingsStyles.cardRow, "border-b border-border")}>
+              <div class="flex min-w-0 flex-col gap-1">
+                <span class={settingsStyles.label}>危险操作确认</span>
+                <span class={settingsStyles.description}>
                   删除工作区内容或执行高风险命令前弹出确认
                 </span>
               </div>
@@ -220,9 +205,9 @@ export const SecuritySettings = () => {
               </button>
             </div>
 
-            <div class="flex flex-col gap-3 px-3.5 py-3">
-              <label class="flex flex-col gap-1.5">
-                <span class="text-sm font-medium text-foreground">命令白名单</span>
+            <div class="flex flex-col gap-4 px-4 py-4">
+              <label class={settingsStyles.field}>
+                <span class={settingsStyles.label}>命令白名单</span>
                 <textarea
                   value={allowDraft()}
                   disabled={saving()}
@@ -230,14 +215,14 @@ export const SecuritySettings = () => {
                   placeholder={"每行一个命令前缀，留空表示不限制\n例如：git、Get-ChildItem"}
                   onInput={(event) => setAllowDraft(event.currentTarget.value)}
                   onBlur={commitDrafts}
-                  class={textareaClass}
+                  class={settingsStyles.textarea}
                 />
-                <span class="text-sm text-muted-foreground">
+                <span class={settingsStyles.description}>
                   非空时仅允许以这些前缀开头的命令
                 </span>
               </label>
-              <label class="flex flex-col gap-1.5">
-                <span class="text-sm font-medium text-foreground">命令黑名单</span>
+              <label class={settingsStyles.field}>
+                <span class={settingsStyles.label}>命令黑名单</span>
                 <textarea
                   value={denyDraft()}
                   disabled={saving()}
@@ -245,20 +230,20 @@ export const SecuritySettings = () => {
                   placeholder="每行一个关键词或片段，命中即拒绝"
                   onInput={(event) => setDenyDraft(event.currentTarget.value)}
                   onBlur={commitDrafts}
-                  class={textareaClass}
+                  class={settingsStyles.textarea}
                 />
               </label>
             </div>
           </div>
         </section>
 
-        <section class="flex flex-col">
-          <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">工作区覆盖</h3>
-          <div class="overflow-hidden rounded-[4px] border border-border bg-card shadow-soft">
+        <section class={settingsStyles.section}>
+          <h3 class={settingsStyles.sectionTitle}>工作区覆盖</h3>
+          <div class={settingsStyles.card}>
             <Show
               when={overrides().length > 0}
               fallback={
-                <div class="flex h-16 items-center justify-center px-3 text-center text-sm text-muted-foreground">
+                <div class={settingsStyles.emptyState}>
                   暂无工作区覆盖，可在工作区顶部“权限”中单独配置
                 </div>
               }
@@ -267,15 +252,15 @@ export const SecuritySettings = () => {
                 {(entry, index) => (
                   <div
                     class={cn(
-                      "flex items-center justify-between gap-3 px-3.5 py-2.5",
+                      "flex items-center justify-between gap-4 px-4 py-3",
                       index() > 0 && "border-t border-border",
                     )}
                   >
-                    <div class="flex min-w-0 flex-col gap-0.5">
-                      <span class="truncate font-mono text-[11px] text-foreground">
+                    <div class="flex min-w-0 flex-col gap-1">
+                      <span class="truncate font-mono text-[12px] leading-4 text-foreground">
                         {entry[0]}
                       </span>
-                      <span class="text-[11px] text-muted-foreground">
+                      <span class={settingsStyles.description}>
                         {fileLabel(entry[1].fileMode)} · {shellLabel(entry[1].shellMode)}
                         {entry[1].confirmDanger ? " · 危险确认" : ""}
                       </span>
@@ -283,7 +268,7 @@ export const SecuritySettings = () => {
                     <button
                       type="button"
                       disabled={saving()}
-                      class="inline-flex h-7 shrink-0 items-center rounded-[4px] px-2 text-[11px] text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50"
+                      class="inline-flex h-8 shrink-0 items-center rounded-[4px] px-3 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50"
                       onClick={() => void removeOverride(entry[0])}
                     >
                       移除

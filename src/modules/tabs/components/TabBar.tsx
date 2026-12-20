@@ -106,7 +106,7 @@ export const TabBar = () => {
           </button>
         </Show>
       </div>
-      <div class="h-full min-w-4 flex-1" data-tauri-drag-region />
+      <div class="h-full min-w-4 flex-1" />
       <Show when={menu()}>
         {(current) => (
           <ContextMenu

@@ -149,18 +149,18 @@ export const DashboardPage = () => {
 
   return (
     <div class="h-full w-full overflow-y-auto px-6 py-8">
-      <div class="mx-auto flex w-full max-w-[980px] flex-col gap-5">
+      <div class="mx-auto flex w-full max-w-[980px] flex-col gap-6">
         <header class="flex items-start justify-between gap-4">
-          <div class="flex flex-col">
+          <div class="flex flex-col gap-1">
             <h1 class="text-[18px] font-bold leading-7 text-foreground">信息看板</h1>
-            <p class="mt-0.5 text-sm text-muted-foreground">
+            <p class="text-sm leading-5 text-muted-foreground">
               本地会话用量、模型调用追踪与成本估算
             </p>
           </div>
           <button
             type="button"
             aria-label="刷新看板"
-            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] border border-border bg-card px-2.5 text-[11px] text-muted-foreground shadow-soft outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+            class="inline-flex h-8 shrink-0 items-center gap-2 rounded-[4px] border border-border bg-card px-3 text-[13px] text-muted-foreground shadow-soft outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
             onClick={() => void load()}
           >
             <RefreshCwIcon class="h-3.5 w-3.5" />
@@ -171,53 +171,57 @@ export const DashboardPage = () => {
         <Show
           when={!loading()}
           fallback={
-            <div class="flex h-24 items-center justify-center rounded-[4px] border border-border bg-card text-sm text-muted-foreground shadow-soft">
+            <div class="flex h-24 items-center justify-center rounded-[4px] border border-border bg-card text-[13px] text-muted-foreground shadow-soft">
               加载中...
             </div>
           }
         >
-          <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-card px-3.5 py-3 shadow-soft">
-              <span class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <MessageSquareIcon class="h-3 w-3" />
+          <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-card p-4 shadow-soft">
+              <span class="inline-flex items-center gap-2 text-[12px] leading-4 text-muted-foreground">
+                <MessageSquareIcon class="h-3.5 w-3.5" />
                 会话总数
               </span>
               <span class="text-[20px] font-semibold leading-7 tabular-nums text-foreground">
                 {summaries().length}
               </span>
-              <span class="text-[11px] text-muted-foreground">已归档 {archivedCount()}</span>
+              <span class="text-[12px] leading-4 text-muted-foreground">
+                已归档 {archivedCount()}
+              </span>
             </div>
-            <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-card px-3.5 py-3 shadow-soft">
-              <span class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <ActivityIcon class="h-3 w-3" />
+            <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-card p-4 shadow-soft">
+              <span class="inline-flex items-center gap-2 text-[12px] leading-4 text-muted-foreground">
+                <ActivityIcon class="h-3.5 w-3.5" />
                 对话轮次
               </span>
               <span class="text-[20px] font-semibold leading-7 tabular-nums text-foreground">
                 {totals().turns}
               </span>
-              <span class="text-[11px] text-muted-foreground">模型调用 {totals().modelCalls} 次</span>
+              <span class="text-[12px] leading-4 text-muted-foreground">
+                模型调用 {totals().modelCalls} 次
+              </span>
             </div>
-            <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-card px-3.5 py-3 shadow-soft">
-              <span class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <SparklesIcon class="h-3 w-3" />
+            <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-card p-4 shadow-soft">
+              <span class="inline-flex items-center gap-2 text-[12px] leading-4 text-muted-foreground">
+                <SparklesIcon class="h-3.5 w-3.5" />
                 Token 用量
               </span>
               <span class="text-[20px] font-semibold leading-7 tabular-nums text-foreground">
                 {formatCompact(totals().tokens)}
               </span>
-              <span class="text-[11px] text-muted-foreground">
+              <span class="text-[12px] leading-4 text-muted-foreground">
                 缓存命中率 {totals().cacheRate}%
               </span>
             </div>
-            <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-card px-3.5 py-3 shadow-soft">
-              <span class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <CoinsIcon class="h-3 w-3" />
+            <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-card p-4 shadow-soft">
+              <span class="inline-flex items-center gap-2 text-[12px] leading-4 text-muted-foreground">
+                <CoinsIcon class="h-3.5 w-3.5" />
                 估算成本
               </span>
               <span class="text-[20px] font-semibold leading-7 tabular-nums text-foreground">
                 {formatCostValue(totals().cost)}
               </span>
-              <span class="text-[11px] text-muted-foreground">按设置单价估算</span>
+              <span class="text-[12px] leading-4 text-muted-foreground">按设置单价估算</span>
             </div>
           </div>
 
@@ -227,7 +231,7 @@ export const DashboardPage = () => {
               <Show
                 when={sessionRows().length > 0}
                 fallback={
-                  <div class="flex h-16 items-center justify-center text-sm text-muted-foreground">
+                  <div class="flex h-16 items-center justify-center text-[13px] text-muted-foreground">
                     暂无会话数据
                   </div>
                 }
@@ -236,31 +240,31 @@ export const DashboardPage = () => {
                   {(row, index) => (
                     <button
                       type="button"
-                      class={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/60 ${
+                      class={`flex w-full items-center gap-4 px-4 py-3 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/60 ${
                         index() > 0 ? "border-t border-border" : ""
                       }`}
                       onClick={() => navigate(`${APP_ROUTES.workspace}/${row.summary.id}`)}
                     >
-                      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span class="flex min-w-0 items-center gap-1.5">
-                          <span class="truncate text-sm text-foreground">
+                      <span class="flex min-w-0 flex-1 flex-col gap-1">
+                        <span class="flex min-w-0 items-center gap-2">
+                          <span class="truncate text-[13px] font-medium leading-5 text-foreground">
                             {row.summary.title || "新会话"}
                           </span>
                           <Show when={row.summary.archived}>
-                            <span class="shrink-0 rounded-[3px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                            <span class="shrink-0 rounded-[3px] bg-muted px-2 py-0.5 text-[11px] leading-4 text-muted-foreground">
                               已归档
                             </span>
                           </Show>
                         </span>
-                        <span class="truncate text-[11px] tabular-nums text-muted-foreground">
+                        <span class="truncate text-[12px] leading-4 tabular-nums text-muted-foreground">
                           {formatRelativeTime(row.summary.updatedAt)} · {row.turns} 轮 ·{" "}
                           {formatCompact(row.tokens)} tokens
                         </span>
                       </span>
-                      <span class="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                      <span class="shrink-0 text-[12px] tabular-nums text-muted-foreground">
                         {formatCostValue(row.cost)}
                       </span>
-                      <ChevronRightIcon class="h-3 w-3 shrink-0 text-muted-foreground" />
+                      <ChevronRightIcon class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     </button>
                   )}
                 </For>
@@ -274,7 +278,7 @@ export const DashboardPage = () => {
               <Show
                 when={recentCalls().length > 0}
                 fallback={
-                  <div class="flex h-16 items-center justify-center text-sm text-muted-foreground">
+                  <div class="flex h-16 items-center justify-center text-[13px] text-muted-foreground">
                     暂无调用记录
                   </div>
                 }
@@ -282,7 +286,7 @@ export const DashboardPage = () => {
                 <For each={recentCalls()}>
                   {(call, index) => (
                     <div
-                      class={`flex items-center gap-3 px-3.5 py-2.5 ${
+                      class={`flex items-center gap-4 px-4 py-3 ${
                         index() > 0 ? "border-t border-border" : ""
                       }`}
                     >
@@ -295,16 +299,18 @@ export const DashboardPage = () => {
                               : "bg-emerald-500/80"
                         }`}
                       />
-                      <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span class="truncate text-[13px] text-foreground">{call.name}</span>
-                        <span class="truncate text-[11px] text-muted-foreground">
+                      <div class="flex min-w-0 flex-1 flex-col gap-1">
+                        <span class="truncate text-[13px] leading-5 text-foreground">
+                          {call.name}
+                        </span>
+                        <span class="truncate text-[12px] leading-4 text-muted-foreground">
                           {call.sessionTitle}
                         </span>
                       </div>
-                      <span class="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                      <span class="shrink-0 whitespace-nowrap text-[12px] tabular-nums text-muted-foreground">
                         {Math.max(0, Math.round(call.durationMs))}ms
                       </span>
-                      <span class="w-12 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
+                      <span class="shrink-0 whitespace-nowrap text-right text-[12px] tabular-nums text-muted-foreground">
                         {formatClock(call.startedAt)}
                       </span>
                     </div>

@@ -3,7 +3,8 @@ import { logError } from "@/modules/logging/services/logger";
 import { notifyError, notifyInfo } from "@/modules/message/state/messageStore";
 import { getErrorMessage, isTauriRuntime } from "@/shared/lib/backend";
 import { Button } from "@/shared/ui/button";
-import { ChevronDownIcon } from "@/shared/ui/icons/AppIcons";
+import { NumberInput } from "@/shared/ui/number-input";
+import { SelectField } from "@/shared/ui/select";
 import {
   observabilityConfig,
   updateObservabilityConfig,
@@ -16,13 +17,13 @@ import type {
   CostCurrency,
   ObservabilityConfig,
 } from "@/modules/preferences/types/preferences.types";
+import { settingsStyles } from "@/modules/settings/styles/settingsStyles";
 import { exportLogs, triggerLogDownload } from "../services/observabilityService";
 
-const inputClass =
-  "h-9 w-full rounded-[4px] border border-border bg-card px-3 text-sm tabular-nums text-foreground outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/15";
-
-const selectClass =
-  "h-9 w-full appearance-none rounded-[4px] border border-border bg-card px-3 pr-8 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/15";
+const CURRENCY_OPTIONS = [
+  { value: "USD", label: "USD ($)" },
+  { value: "CNY", label: "CNY (¥)" },
+];
 
 export const ObservabilitySettings = () => {
   const [ins, setIns] = createSignal(String(observabilityConfig().inputPerMillion));
@@ -89,122 +90,87 @@ export const ObservabilitySettings = () => {
   };
 
   return (
-    <div class="flex w-full flex-col gap-5">
-      <header class="flex flex-col">
-        <h2 class="text-[18px] font-bold leading-7 text-foreground">可观测性与成本</h2>
-        <p class="mt-0.5 text-sm text-muted-foreground">
+    <div class={settingsStyles.page}>
+      <header class={settingsStyles.header}>
+        <h2 class={settingsStyles.pageTitle}>可观测性与成本</h2>
+        <p class={settingsStyles.pageSubtitle}>
           配置成本估算单价，记录调用追踪并导出脱敏日志
         </p>
       </header>
 
-      <section class="flex flex-col">
-        <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">成本估算</h3>
-        <div class="overflow-hidden rounded-[4px] border border-border bg-card shadow-soft">
-          <div class="flex items-center justify-between gap-4 border-b border-border px-3.5 py-3">
-            <div class="flex min-w-0 flex-col gap-0.5">
-              <span class="text-sm font-medium text-foreground">计价货币</span>
-              <span class="text-sm text-muted-foreground">用于会话成本与会话合计展示</span>
+      <section class={settingsStyles.section}>
+        <h3 class={settingsStyles.sectionTitle}>成本估算</h3>
+        <div class={settingsStyles.card}>
+          <div class={`${settingsStyles.cardRow} border-b border-border`}>
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class={settingsStyles.label}>计价货币</span>
+              <span class={settingsStyles.description}>用于会话成本与会话合计展示</span>
             </div>
-            <div class="relative w-36 shrink-0">
-              <select
-                aria-label="计价货币"
-                value={observabilityConfig().currency}
-                onChange={(event) =>
-                  void persist(
-                    draftConfig({ currency: event.currentTarget.value as CostCurrency }),
-                  )
-                }
-                class={selectClass}
-              >
-                <option value="USD">USD ($)</option>
-                <option value="CNY">CNY (¥)</option>
-              </select>
-              <ChevronDownIcon class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            </div>
+            <SelectField
+              ariaLabel="计价货币"
+              class="w-36 shrink-0"
+              value={observabilityConfig().currency}
+              options={CURRENCY_OPTIONS}
+              onChange={(value) =>
+                void persist(draftConfig({ currency: value as CostCurrency }))
+              }
+            />
           </div>
 
-          <div class="grid grid-cols-2 gap-x-4 gap-y-3 px-3.5 py-3">
-            <label class="flex min-w-0 flex-col gap-1.5">
-              <span class="text-sm font-medium text-foreground">输入单价</span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
+          <div class="grid grid-cols-2 gap-4 px-4 py-4">
+            <label class={settingsStyles.field}>
+              <span class={settingsStyles.label}>输入单价</span>
+              <NumberInput
+                min={0}
+                step={0.01}
                 value={ins()}
-                onInput={(event) => setIns(event.currentTarget.value)}
+                onInput={setIns}
                 onBlur={commitDrafts}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.currentTarget.blur();
-                  }
-                }}
-                class={inputClass}
               />
-              <span class="text-sm text-muted-foreground">未缓存输入，每 1M tokens</span>
+              <span class={settingsStyles.description}>未缓存输入，每 1M tokens</span>
             </label>
-            <label class="flex min-w-0 flex-col gap-1.5">
-              <span class="text-sm font-medium text-foreground">输出单价</span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
+            <label class={settingsStyles.field}>
+              <span class={settingsStyles.label}>输出单价</span>
+              <NumberInput
+                min={0}
+                step={0.01}
                 value={outs()}
-                onInput={(event) => setOuts(event.currentTarget.value)}
+                onInput={setOuts}
                 onBlur={commitDrafts}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.currentTarget.blur();
-                  }
-                }}
-                class={inputClass}
               />
-              <span class="text-sm text-muted-foreground">模型输出，每 1M tokens</span>
+              <span class={settingsStyles.description}>模型输出，每 1M tokens</span>
             </label>
-            <label class="flex min-w-0 flex-col gap-1.5">
-              <span class="text-sm font-medium text-foreground">缓存读取单价</span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
+            <label class={settingsStyles.field}>
+              <span class={settingsStyles.label}>缓存读取单价</span>
+              <NumberInput
+                min={0}
+                step={0.01}
                 value={cached()}
-                onInput={(event) => setCached(event.currentTarget.value)}
+                onInput={setCached}
                 onBlur={commitDrafts}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.currentTarget.blur();
-                  }
-                }}
-                class={inputClass}
               />
-              <span class="text-sm text-muted-foreground">缓存命中输入，每 1M tokens</span>
+              <span class={settingsStyles.description}>缓存命中输入，每 1M tokens</span>
             </label>
-            <label class="flex min-w-0 flex-col gap-1.5">
-              <span class="text-sm font-medium text-foreground">缓存写入单价</span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
+            <label class={settingsStyles.field}>
+              <span class={settingsStyles.label}>缓存写入单价</span>
+              <NumberInput
+                min={0}
+                step={0.01}
                 value={cacheW()}
-                onInput={(event) => setCacheW(event.currentTarget.value)}
+                onInput={setCacheW}
                 onBlur={commitDrafts}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.currentTarget.blur();
-                  }
-                }}
-                class={inputClass}
               />
-              <span class="text-sm text-muted-foreground">缓存写入输入，每 1M tokens</span>
+              <span class={settingsStyles.description}>缓存写入输入，每 1M tokens</span>
             </label>
           </div>
 
-          <div class="flex items-center justify-between gap-3 border-t border-border px-3.5 py-2.5">
-            <span class="text-[11px] text-muted-foreground">
+          <div class="flex items-center justify-between gap-4 border-t border-border px-4 py-3">
+            <span class={settingsStyles.description}>
               当前为示例估算单价，可按实际模型价格调整
             </span>
             <Button
               variant="outline"
-              class="h-7 px-2.5 text-[11px]"
+              class={settingsStyles.button}
               onClick={() => void persist({ ...DEFAULT_OBSERVABILITY_CONFIG })}
             >
               恢复默认
@@ -213,24 +179,24 @@ export const ObservabilitySettings = () => {
         </div>
       </section>
 
-      <section class="flex flex-col">
-        <h3 class="mb-2 text-sm font-semibold leading-5 text-foreground">调用追踪与日志</h3>
-        <div class="overflow-hidden rounded-[4px] border border-border bg-card shadow-soft">
-          <div class="border-b border-border px-3.5 py-3">
-            <div class="text-sm font-medium text-foreground">模型调用追踪</div>
-            <div class="mt-0.5 text-sm text-muted-foreground">
+      <section class={settingsStyles.section}>
+        <h3 class={settingsStyles.sectionTitle}>调用追踪与日志</h3>
+        <div class={settingsStyles.card}>
+          <div class="border-b border-border px-4 py-3">
+            <div class={settingsStyles.label}>模型调用追踪</div>
+            <div class={`${settingsStyles.description} mt-1`}>
               每次模型请求记录状态与耗时，可在会话 Token 卡片与信息看板查看
             </div>
           </div>
-          <div class="flex items-center justify-between gap-4 px-3.5 py-3">
-            <div class="flex min-w-0 flex-col gap-0.5">
-              <span class="text-sm font-medium text-foreground">导出脱敏日志</span>
-              <span class="text-sm text-muted-foreground">
+          <div class={`${settingsStyles.cardRow} gap-4`}>
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class={settingsStyles.label}>导出脱敏日志</span>
+              <span class={settingsStyles.description}>
                 自动脱敏 API Key、Bearer Token 与 api_key 字段后导出日志文件
               </span>
               <Show when={lastExport()}>
                 {(path) => (
-                  <span class="mt-1 break-all font-mono text-[11px] leading-4 text-muted-foreground">
+                  <span class="mt-1 break-all font-mono text-[12px] leading-4 text-muted-foreground">
                     {path()}
                   </span>
                 )}
@@ -239,7 +205,7 @@ export const ObservabilitySettings = () => {
             <Button
               variant="outline"
               disabled={exporting()}
-              class="h-8 shrink-0 px-3 text-sm"
+              class={`${settingsStyles.button} shrink-0`}
               onClick={() => void handleExport()}
             >
               {exporting() ? "导出中..." : "导出日志"}
