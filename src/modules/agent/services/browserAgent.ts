@@ -14,6 +14,7 @@ import {
   readBrowserSession,
   renameBrowserSession,
   saveBrowserSession,
+  searchBrowserSessions,
   undoBrowserSessionTurn,
 } from "./browserSessions";
 import { streamBrowserChat, type BrowserChatMessage } from "./browserStream";
@@ -125,6 +126,11 @@ const sendBrowserMessage = async (
     session.title = titleOf(text);
   }
 
+  session.lastConfig = {
+    providerId: request.providerId,
+    modelId: request.modelId,
+    thinkingLevel: request.thinkingLevel,
+  };
   session.updatedAt = sentAt;
   saveBrowserSession(session);
 
@@ -200,6 +206,8 @@ const sendBrowserMessage = async (
 export const createBrowserAgentSession = () => createBrowserSession();
 
 export const listBrowserAgentSessions = () => listBrowserSessions();
+
+export const searchBrowserAgentSessions = (keyword: string) => searchBrowserSessions(keyword);
 
 export const getBrowserAgentSession = (id: string) => getBrowserSession(id);
 

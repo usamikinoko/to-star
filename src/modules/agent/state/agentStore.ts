@@ -16,6 +16,13 @@ import {
   updateCurrentSegment,
   type LiveTurn,
 } from "./liveTurn";
+import {
+  clearRetryAttempt,
+  executeRetry,
+  hasRetryAttempt,
+  regeneratePlan,
+  saveRetryAttempt,
+} from "./agentRetry";
 
 const [sessions, setSessions] = createSignal<AgentSessionSummary[]>([]);
 const [activeId, setActiveId] = createSignal<string | null>(null);
@@ -23,6 +30,10 @@ const [session, setSession] = createSignal<AgentSession | null>(null);
 const [loading, setLoading] = createSignal(false);
 const [liveMap, setLiveMap] = createSignal<Record<string, LiveTurn>>({});
 const [failures, setFailures] = createSignal<Record<string, string | null>>({});
+const [regenerating, setRegenerating] = createSignal<string[]>([]);
+const isRegenerating = (id: string) => regenerating().includes(id);
+const startRegenerating = (id: string) => setRegenerating((previous) => [...previous, id]);
+const stopRegenerating = (id: string) => setRegenerating((previous) => previous.filter((item) => item !== id));
 let openSeq = 0;
 
 const titleOf = (text: string) => text.trim().split("\n")[0]?.trim().slice(0, 40) ?? "";
@@ -106,6 +117,7 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
 
   const title = titleOf(body);
   const startedAt = Date.now();
+  clearRetryAttempt(id);
   setLiveMap((previous) => ({
     ...previous,
     [id]: { segments: [], startedAt, notice: null },
@@ -124,6 +136,7 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
           ...previous,
           title: previous.title || title,
           updatedAt: startedAt,
+          lastConfig: config,
           messages: [...previous.messages, { role: "user", text: body, startedAt }],
         }
       : previous,
@@ -223,9 +236,12 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
     clearLive(id);
 
     if (result.error) {
+      saveRetryAttempt(id, body, config, result.message);
       setFailures((previous) => ({ ...previous, [id]: result.error }));
       logError("agent", `生成失败：session=${id} ${result.error}`);
       notifyError(result.error);
+    } else {
+      clearRetryAttempt(id);
     }
 
     if (result.message) {
@@ -262,6 +278,7 @@ const sendPrompt = async (text: string, config: SendPromptConfig, targetId?: str
     }
   } catch (error) {
     clearLive(id);
+    saveRetryAttempt(id, body, config, null);
     const message = getErrorMessage(error);
     setFailures((previous) => ({ ...previous, [id]: message }));
     logError("agent", `发送失败：session=${id} ${message}`);
@@ -286,6 +303,7 @@ const deleteSession = async (id: string) => {
   }
 
   await agentApi.deleteSession(id);
+  clearRetryAttempt(id);
   logInfo("agent", `删除会话：${id}`);
   setSessions((previous) => previous.filter((item) => item.id !== id));
 
@@ -322,6 +340,42 @@ const undoTurn = async (id: string, index: number) => {
   return updated;
 };
 
+const regenerate = async (id: string) => {
+  const target = session();
+  if (!target || target.id !== id || liveMap()[id] || isRegenerating(id)) return;
+  const plan = regeneratePlan(target);
+  if (!plan) return;
+  startRegenerating(id);
+  try {
+    await undoTurn(id, plan.index);
+    await sendPrompt(plan.text, plan.config, id);
+  } finally {
+    stopRegenerating(id);
+  }
+};
+
+const retryFailed = async (id: string) => {
+  if (liveMap()[id] || isRegenerating(id)) return;
+  if (!hasRetryAttempt(id)) {
+    await regenerate(id);
+    return;
+  }
+  startRegenerating(id);
+  try {
+    const executed = await executeRetry(id, {
+      isCurrent: () => session()?.id === id,
+      setSession,
+      undo: undoTurn,
+      send: sendPrompt,
+    });
+    if (!executed) {
+      stopRegenerating(id);
+      await regenerate(id);
+    }
+  } finally {
+    stopRegenerating(id);
+  }
+};
 export const agentStore = {
   sessions,
   activeId,
@@ -338,5 +392,8 @@ export const agentStore = {
   revealSession,
   renameSession,
   undoTurn,
-  isSending: (id: string | null | undefined) => Boolean(id && liveMap()[id]),
+  regenerate,
+  retryFailed,
+  hasRetry: hasRetryAttempt,
+  isSending: (id: string | null | undefined) => Boolean(id && (liveMap()[id] || isRegenerating(id))),
 };

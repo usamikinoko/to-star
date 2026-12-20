@@ -1,7 +1,6 @@
 import { Dynamic } from "solid-js/web";
-import { SettingsIcon } from "@/shared/ui/icons/SettingsIcons";
-import { MessageSquareIcon, SparklesIcon } from "@/shared/ui/icons/AgentIcons";
-import { InfoIcon } from "@/shared/ui/icons/SettingsIcons";
+import { GaugeIcon, MessageSquareIcon, SparklesIcon } from "@/shared/ui/icons/AgentIcons";
+import { InfoIcon, SettingsIcon } from "@/shared/ui/icons/SettingsIcons";
 import type { TabIconKind } from "../utils/tabMeta";
 
 const ICONS: Record<TabIconKind, typeof SparklesIcon> = {
@@ -9,6 +8,8 @@ const ICONS: Record<TabIconKind, typeof SparklesIcon> = {
   workspace: MessageSquareIcon,
   settings: SettingsIcon,
   notfound: InfoIcon,
+  dashboard: GaugeIcon,
+  about: InfoIcon,
 };
 
 type TabIconProps = {

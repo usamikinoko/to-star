@@ -41,6 +41,8 @@ const validPath = (value: unknown): value is string => {
     value === APP_ROUTES.welcome ||
     value === APP_ROUTES.setting ||
     value === APP_ROUTES.workspace ||
+    value === APP_ROUTES.dashboard ||
+    value === APP_ROUTES.about ||
     value === APP_ROUTES.notFound ||
     value.startsWith(`${APP_ROUTES.workspace}/`)
   );

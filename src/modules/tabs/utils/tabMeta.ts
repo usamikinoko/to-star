@@ -1,7 +1,7 @@
 import { agentStore } from "@/modules/agent/state/agentStore";
 import { APP_ROUTES } from "@/shared/config/routes";
 
-export type TabIconKind = "welcome" | "workspace" | "settings" | "notfound";
+export type TabIconKind = "welcome" | "workspace" | "settings" | "notfound" | "dashboard" | "about";
 
 export type TabMeta = {
   title: string;
@@ -21,6 +21,14 @@ export const tabMetaOf = (path: string): TabMeta => {
 
   if (clean === APP_ROUTES.workspace) {
     return { title: "工作区", icon: "workspace" };
+  }
+
+  if (clean === APP_ROUTES.dashboard) {
+    return { title: "信息看板", icon: "dashboard" };
+  }
+
+  if (clean === APP_ROUTES.about) {
+    return { title: "关于", icon: "about" };
   }
 
   if (clean === APP_ROUTES.notFound) {

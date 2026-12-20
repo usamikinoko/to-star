@@ -1,6 +1,10 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { logError } from "@/modules/logging/services/logger";
+import { notifyError } from "@/modules/message/state/messageStore";
 import { tabStore } from "@/modules/tabs/state/tabStore";
+import { getErrorMessage } from "@/shared/lib/backend";
 import { ChevronDownIcon } from "@/shared/ui/icons/AppIcons";
+import { RotateCcwIcon } from "@/shared/ui/icons/ActionIcons";
 import { agentStore } from "../state/agentStore";
 import { AgentMarkdown } from "./AgentMarkdown";
 import { AgentMessageItem } from "./AgentMessageItem";
@@ -159,6 +163,32 @@ export const AgentThread = () => {
     tabStore.recordViewport(viewport.scrollTop);
   };
 
+  const canRetry = () => {
+    const loaded = activeSession();
+    const id = activeId();
+    return Boolean(
+      id &&
+        (agentStore.hasRetry(id) ||
+          (loaded?.lastConfig && loaded.messages.some((message) => message.role === "user"))),
+    );
+  };
+
+  const retryLast = async () => {
+    const id = activeId();
+
+    if (!id) {
+      return;
+    }
+
+    try {
+      await agentStore.retryFailed(id);
+    } catch (error) {
+      const message = getErrorMessage(error);
+      logError("agent", `重试上一轮失败：${message}`);
+      notifyError(message);
+    }
+  };
+
   return (
     <div class="relative min-h-0 flex-1 overflow-hidden">
       <div ref={viewport} onScroll={onScroll} class="h-full overflow-y-auto">
@@ -220,9 +250,21 @@ export const AgentThread = () => {
         </Show>
 
         <Show when={activeId() && agentStore.failures()[activeId()!] && !activeLive()}>
-          <p class="text-sm leading-6 text-destructive">
-            {agentStore.failures()[activeId()!]}
-          </p>
+          <div class="flex flex-col items-start gap-1.5">
+            <p class="text-sm leading-6 text-destructive">
+              {agentStore.failures()[activeId()!]}
+            </p>
+            <Show when={canRetry()}>
+              <button
+                type="button"
+                class="inline-flex h-6 items-center gap-1 rounded-[3px] border border-border px-2 text-[11px] text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+                onClick={() => void retryLast()}
+              >
+                <RotateCcwIcon class="h-3 w-3" />
+                <span>重试</span>
+              </button>
+            </Show>
+          </div>
         </Show>
         </div>
       </div>

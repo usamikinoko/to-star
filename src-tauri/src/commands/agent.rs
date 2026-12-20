@@ -1,6 +1,7 @@
 use crate::agent::memory::window_messages;
 use crate::agent::models::{
-    AgentMessage, AgentSession, AgentSessionSummary, SendMessageRequest, SendMessageResult,
+    AgentMessage, AgentSession, AgentSessionSummary, AgentTurnConfig, SendMessageRequest,
+    SendMessageResult,
 };
 use crate::agent::orchestrator;
 use crate::agent::recorder::{Recorder, now_ms};
@@ -146,6 +147,14 @@ pub fn list_sessions(app: AppHandle) -> Result<Vec<AgentSessionSummary>, String>
 }
 
 #[tauri::command]
+pub fn search_sessions(
+    app: AppHandle,
+    keyword: String,
+) -> Result<Vec<AgentSessionSummary>, String> {
+    store::search_sessions(&app, &keyword)
+}
+
+#[tauri::command]
 pub fn get_session(app: AppHandle, id: String) -> Result<AgentSession, String> {
     store::get_session(&app, &id)
 }
@@ -226,6 +235,11 @@ pub async fn send_message(
 
     let started_at = now_ms();
     session.updated_at = started_at;
+    session.last_config = Some(AgentTurnConfig {
+        provider_id: request.provider_id.clone(),
+        model_id: request.model_id.clone(),
+        thinking_level: request.thinking_level.clone(),
+    });
     session.messages.push(AgentMessage {
         role: "user".to_string(),
         text: text.clone(),

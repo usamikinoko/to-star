@@ -100,6 +100,15 @@ pub struct AgentMessage {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AgentTurnConfig {
+    pub provider_id: String,
+    pub model_id: String,
+    #[serde(default)]
+    pub thinking_level: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AgentSession {
     pub id: String,
     #[serde(default)]
@@ -110,6 +119,8 @@ pub struct AgentSession {
     pub messages: Vec<AgentMessage>,
     #[serde(default)]
     pub workspace: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_config: Option<AgentTurnConfig>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

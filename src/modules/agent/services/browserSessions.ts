@@ -57,6 +57,25 @@ export const listBrowserSessions = (): AgentSessionSummary[] =>
     .sort((left, right) => right.updatedAt - left.updatedAt)
     .map(summaryOf);
 
+export const searchBrowserSessions = (keyword: string): AgentSessionSummary[] => {
+  const needle = keyword.trim().toLowerCase();
+
+  if (!needle) {
+    return listBrowserSessions();
+  }
+
+  return readSessions()
+    .filter(
+      (session) =>
+        session.title.toLowerCase().includes(needle) ||
+        session.messages.some(
+          (message) => message.role === "user" && message.text.toLowerCase().includes(needle),
+        ),
+    )
+    .sort((left, right) => right.updatedAt - left.updatedAt)
+    .map(summaryOf);
+};
+
 export const readBrowserSession = (id: string): AgentSession | null =>
   readSessions().find((session) => session.id === id) ?? null;
 

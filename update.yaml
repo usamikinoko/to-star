@@ -162,3 +162,22 @@
   "15:23":
     type: style
     description: 统一历史会话搜索框与列表项尺寸字体
+12-20:
+  "22:04":
+    type: feat
+    description: 历史搜索支持匹配用户 Prompt
+  "22:05":
+    type: feat
+    description: 补全顶部应用菜单操作与导航
+  "22:06":
+    type: feat
+    description: 新增信息看板与关于空白页面
+  "22:07":
+    type: feat
+    description: 新增原生剪贴板与编辑菜单支持
+  "22:08":
+    type: fix
+    description: 支持失败重试与重新生成上一条
+  "22:09":
+    type: feat
+    description: 支持侧边栏复制整段会话 Markdown

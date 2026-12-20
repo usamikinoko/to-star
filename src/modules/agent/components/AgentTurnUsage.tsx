@@ -1,5 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { FloatingCard, type FloatingAnchor } from "@/shared/ui/floating-card";
+import { RefreshCwIcon } from "@/shared/ui/icons/ActionIcons";
 import { GaugeIcon } from "@/shared/ui/icons/AgentIcons";
 import type { AgentMessage } from "../types/agent.types";
 import { formatClock, formatCompact, formatDuration, usageTotal } from "../utils/format";
@@ -7,6 +8,7 @@ import { MessageCopyButton } from "./MessageCopyButton";
 
 type AgentTurnUsageProps = {
   message: AgentMessage;
+  onRegenerate?: () => void;
 };
 
 const cacheRatio = (input: number, cached: number) => {
@@ -32,6 +34,16 @@ export const AgentTurnUsage = (props: AgentTurnUsageProps) => {
     <div class="flex flex-wrap items-center gap-2.5 text-[11px] tabular-nums text-muted-foreground">
       <Show when={props.message.text}>
         <MessageCopyButton text={props.message.text} label="复制回答" />
+      </Show>
+      <Show when={props.onRegenerate}>
+        <button
+          type="button"
+          aria-label="重新生成回答"
+          class="inline-flex h-5 w-5 items-center justify-center rounded-[3px] outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+          onClick={() => props.onRegenerate?.()}
+        >
+          <RefreshCwIcon class="h-3 w-3" />
+        </button>
       </Show>
       <Show when={props.message.usage}>
         {(usage) => (

@@ -86,12 +86,53 @@ pub fn list_sessions(app: &AppHandle) -> Result<Vec<AgentSessionSummary>, String
         }
     }
 
+    sort_summaries(&mut summaries);
+    Ok(summaries)
+}
+
+fn sort_summaries(summaries: &mut [AgentSessionSummary]) {
     summaries.sort_by(|left, right| {
         right
             .updated_at
             .cmp(&left.updated_at)
             .then_with(|| right.id.cmp(&left.id))
     });
+}
+
+fn matches_keyword(session: &AgentSession, keyword: &str) -> bool {
+    session.title.to_lowercase().contains(keyword)
+        || session
+            .messages
+            .iter()
+            .any(|message| message.role == "user" && message.text.to_lowercase().contains(keyword))
+}
+
+pub fn search_sessions(app: &AppHandle, keyword: &str) -> Result<Vec<AgentSessionSummary>, String> {
+    let needle = keyword.trim().to_lowercase();
+
+    if needle.is_empty() {
+        return list_sessions(app);
+    }
+
+    let root = sessions_root(app)?;
+    let entries = fs::read_dir(&root).map_err(|error| format!("读取会话目录失败：{error}"))?;
+    let mut summaries = Vec::new();
+
+    for entry in entries.flatten() {
+        let path = entry.path().join(SESSION_FILE);
+
+        if !path.is_file() {
+            continue;
+        }
+
+        if let Ok(session) = read_session_file(&path)
+            && matches_keyword(&session, &needle)
+        {
+            summaries.push(summary_of(&session));
+        }
+    }
+
+    sort_summaries(&mut summaries);
     Ok(summaries)
 }
 
@@ -106,6 +147,7 @@ pub fn create_session(app: &AppHandle) -> Result<AgentSessionSummary, String> {
         updated_at: now_ms(),
         messages: Vec::new(),
         workspace: directory.to_string_lossy().into_owned(),
+        last_config: None,
     };
     write_session_file(&session_file(&directory), &session)?;
     Ok(summary_of(&session))

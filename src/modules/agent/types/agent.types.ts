@@ -61,6 +61,7 @@ export type AgentSessionSummary = {
 
 export type AgentSession = AgentSessionSummary & {
   messages: AgentMessage[];
+  lastConfig?: SendPromptConfig | null;
 };
 
 export type SendPromptConfig = {

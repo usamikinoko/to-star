@@ -1,12 +1,18 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { logError, logWarn } from "@/modules/logging/services/logger";
+import { notifyError, notifyInfo } from "@/modules/message/state/messageStore";
+import { getErrorMessage } from "@/shared/lib/backend";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { ContextMenu } from "@/shared/ui/context-menu";
 import { PlusIcon } from "@/shared/ui/icons/ActionIcons";
 import { SearchField } from "@/shared/ui/search-field";
+import { writeClipboardText } from "@/shared/lib/clipboard";
+import * as agentApi from "../services/agentApi";
 import { agentStore } from "../state/agentStore";
 import type { AgentSessionSummary } from "../types/agent.types";
 import { formatRelativeTime } from "../utils/format";
+import { sessionToMarkdown } from "../utils/sessionMarkdown";
 
 type AgentSidebarProps = {
   activeId: string | null;
@@ -27,19 +33,75 @@ type MenuState = {
 export const AgentSidebar = (props: AgentSidebarProps) => {
   const [now, setNow] = createSignal(Date.now());
   const [query, setQuery] = createSignal("");
+  const [results, setResults] = createSignal<AgentSessionSummary[] | null>(null);
+  const [searching, setSearching] = createSignal(false);
   const [menu, setMenu] = createSignal<MenuState | null>(null);
+  let searchSeq = 0;
 
-  const filteredSessions = createMemo(() => {
-    const keyword = query().trim().toLowerCase();
-
-    if (!keyword) {
+  const keyword = () => query().trim();
+  const visibleSessions = createMemo(() => {
+    if (!keyword()) {
       return props.sessions;
     }
 
-    return props.sessions.filter((session) =>
-      (session.title || "新会话").toLowerCase().includes(keyword),
-    );
+    return results() ?? [];
   });
+
+  createEffect(
+    on(
+      () => [keyword(), props.sessions] as const,
+      ([value]) => {
+        const seq = ++searchSeq;
+
+        if (!value) {
+          setResults(null);
+          setSearching(false);
+          return;
+        }
+
+        setResults(null);
+        setSearching(true);
+        const timer = window.setTimeout(() => {
+          void agentApi
+            .searchSessions(value)
+            .then((found) => {
+              if (seq === searchSeq) {
+                setResults(found);
+              }
+            })
+            .catch((error) => {
+              if (seq === searchSeq) {
+                setResults([]);
+                logWarn("agent", `搜索历史会话失败：${getErrorMessage(error)}`);
+              }
+            })
+            .finally(() => {
+              if (seq === searchSeq) {
+                setSearching(false);
+              }
+            });
+        }, 150);
+
+        onCleanup(() => window.clearTimeout(timer));
+      },
+    ),
+  );
+
+  const copyConversation = async (session: AgentSessionSummary) => {
+    try {
+      const loaded = await agentApi.getSession(session.id);
+
+      if (!(await writeClipboardText(sessionToMarkdown(loaded)))) {
+        throw new Error("复制到剪贴板失败");
+      }
+
+      notifyInfo("已复制对话内容");
+    } catch (error) {
+      const message = getErrorMessage(error);
+      logError("agent", `复制对话失败：${message}`);
+      notifyError(message);
+    }
+  };
 
   onMount(() => {
     const timer = window.setInterval(() => {
@@ -79,7 +141,7 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2" role="list">
-        <For each={filteredSessions()}>
+        <For each={visibleSessions()}>
           {(session) => (
             <button
               type="button"
@@ -110,7 +172,9 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
             </button>
           )}
         </For>
-        <Show when={props.sessions.length > 0 && filteredSessions().length === 0}>
+        <Show
+          when={props.sessions.length > 0 && !searching() && visibleSessions().length === 0}
+        >
           <div class="flex h-16 items-center justify-center text-xs text-muted-foreground">
             无匹配会话
           </div>
@@ -127,6 +191,10 @@ export const AgentSidebar = (props: AgentSidebarProps) => {
               {
                 label: "重命名",
                 onSelect: () => props.onRequestRename(current().session),
+              },
+              {
+                label: "复制对话",
+                onSelect: () => void copyConversation(current().session),
               },
               {
                 label: "打开文件夹",

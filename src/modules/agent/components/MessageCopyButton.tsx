@@ -1,4 +1,5 @@
 import { createSignal, onCleanup } from "solid-js";
+import { writeClipboardText } from "@/shared/lib/clipboard";
 import { CheckIcon, CopyIcon } from "@/shared/ui/icons/AgentIcons";
 
 type MessageCopyButtonProps = {
@@ -17,18 +18,17 @@ export const MessageCopyButton = (props: MessageCopyButtonProps) => {
   });
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(props.text);
-      setCopied(true);
-
-      if (timer) {
-        window.clearTimeout(timer);
-      }
-
-      timer = window.setTimeout(() => setCopied(false), 1400);
-    } catch {
+    if (!(await writeClipboardText(props.text))) {
       return;
     }
+
+    setCopied(true);
+
+    if (timer) {
+      window.clearTimeout(timer);
+    }
+
+    timer = window.setTimeout(() => setCopied(false), 1400);
   };
 
   return (

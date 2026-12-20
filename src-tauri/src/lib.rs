@@ -29,6 +29,7 @@ pub fn run() {
             commands::logging::append_log,
             commands::agent::create_session,
             commands::agent::list_sessions,
+            commands::agent::search_sessions,
             commands::agent::get_session,
             commands::agent::delete_session,
             commands::agent::reveal_session,
@@ -39,6 +40,10 @@ pub fn run() {
             commands::extensions::list_extensions,
             commands::extensions::save_extension,
             commands::extensions::delete_extension,
+            commands::app::open_repository,
+            commands::app::open_devtools,
+            commands::clipboard::clipboard_write,
+            commands::clipboard::clipboard_read,
             commands::multi_agent::get_multi_agent_config,
             commands::multi_agent::save_multi_agent_config,
         ])

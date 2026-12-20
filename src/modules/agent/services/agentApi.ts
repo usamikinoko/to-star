@@ -14,6 +14,7 @@ import {
   getBrowserAgentSession,
   listBrowserAgentSessions,
   renameBrowserAgentSession,
+  searchBrowserAgentSessions,
   sendBrowserAgentMessage,
   stopBrowserAgentSession,
   undoBrowserAgentSessionTurn,
@@ -35,6 +36,13 @@ export const listSessions = () =>
         invoke<AgentSessionSummary[]>("list_sessions"),
       )
     : fallback(listBrowserAgentSessions);
+
+export const searchSessions = (keyword: string) =>
+  isTauriRuntime()
+    ? import("@tauri-apps/api/core").then(({ invoke }) =>
+        invoke<AgentSessionSummary[]>("search_sessions", { keyword }),
+      )
+    : fallback(() => searchBrowserAgentSessions(keyword));
 
 export const getSession = (id: string) =>
   isTauriRuntime()

@@ -1,4 +1,6 @@
 pub mod agent;
+pub mod app;
+pub mod clipboard;
 pub mod extensions;
 pub mod logging;
 pub mod multi_agent;
