@@ -2,10 +2,12 @@ import type { HotkeyDefinition, HotkeyGroupDefinition } from "../types/hotkeys.t
 
 export const HOTKEY_IDS = {
   openSettings: "open-settings",
+  openSearch: "open-search",
 } as const;
 
 export const HOTKEY_COMBOS = {
   openSettings: "ctrl+,",
+  openSearch: "ctrl+k",
 } as const;
 
 export const HOTKEY_GROUPS: HotkeyGroupDefinition[] = [
@@ -19,8 +21,15 @@ export const HOTKEY_DEFINITIONS: HotkeyDefinition[] = [
     label: "打开设置",
     combo: HOTKEY_COMBOS.openSettings,
   },
+  {
+    id: HOTKEY_IDS.openSearch,
+    group: "navigation",
+    label: "全局搜索",
+    combo: HOTKEY_COMBOS.openSearch,
+  },
 ];
 
 export const DEFAULT_HOTKEY_BINDINGS: Record<string, string> = {
   [HOTKEY_IDS.openSettings]: HOTKEY_COMBOS.openSettings,
+  [HOTKEY_IDS.openSearch]: HOTKEY_COMBOS.openSearch,
 };

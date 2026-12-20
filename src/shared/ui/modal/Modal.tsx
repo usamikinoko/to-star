@@ -15,7 +15,7 @@ type ModalProps = ParentProps<{
 export const Modal = (props: ModalProps) => (
   <KobalteDialog open={props.open} onOpenChange={props.onOpenChange}>
     <KobalteDialog.Portal>
-      <KobalteDialog.Overlay class="fixed inset-0 z-50 bg-black/20" />
+      <KobalteDialog.Overlay class="fixed inset-0 z-50 bg-black/30 dark:bg-black/60" />
       <KobalteDialog.Content
         class={cn(
           "fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[calc(100vw-32px)] max-w-[760px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[4px] border border-border bg-card text-card-foreground shadow-floating outline-none",

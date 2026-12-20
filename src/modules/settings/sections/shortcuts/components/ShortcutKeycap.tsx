@@ -3,7 +3,7 @@ type ShortcutKeycapProps = {
 };
 
 export const ShortcutKeycap = (props: ShortcutKeycapProps) => (
-  <span class="flex h-7 min-w-7 select-none items-center justify-center rounded-[4px] bg-[#ececec] px-2 text-sm font-medium leading-none text-[#4a4a4a]">
+  <span class="flex h-7 min-w-7 select-none items-center justify-center rounded-[4px] bg-secondary px-2 text-sm font-medium leading-none text-secondary-foreground">
     {props.label}
   </span>
 );

@@ -148,6 +148,41 @@ pub fn save(app: &AppHandle, kind: &str, input: ExtensionInput) -> Result<Extens
     Ok(item)
 }
 
+pub fn replace_all(app: &AppHandle, kind: &str, items: &[ExtensionItem]) -> Result<(), String> {
+    folder_for(kind)?;
+    let (directory, _) = kind_dir(app, kind)?;
+    let entries = fs::read_dir(&directory).map_err(|error| format!("读取扩展目录失败：{error}"))?;
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+
+        if path.extension().and_then(|value| value.to_str()) == Some("json") {
+            fs::remove_file(&path).map_err(|error| format!("清理扩展文件失败：{error}"))?;
+        }
+    }
+
+    for item in items {
+        let id = valid_id(&item.id)?.to_string();
+        let name = item.name.trim().to_string();
+
+        if name.is_empty() {
+            return Err("扩展名称不能为空".to_string());
+        }
+
+        let normalized = ExtensionItem {
+            id,
+            name,
+            description: item.description.clone(),
+            content: item.content.clone(),
+            created_at: item.created_at,
+            updated_at: item.updated_at,
+        };
+        write_item(&directory, &normalized)?;
+    }
+
+    Ok(())
+}
+
 pub fn delete(app: &AppHandle, kind: &str, id: &str) -> Result<(), String> {
     let id = valid_id(id)?;
     let (directory, _) = kind_dir(app, kind)?;

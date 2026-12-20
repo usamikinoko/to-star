@@ -295,6 +295,7 @@ pub async fn send_message(
         model: None,
         stopped: false,
         context: None,
+        trace: None,
     });
 
     if let Err(error) = store::save_session(&app, &session) {

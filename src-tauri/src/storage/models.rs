@@ -243,6 +243,93 @@ pub struct ToolSecurityConfig {
     pub workspaces: HashMap<String, WorkspaceOverride>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiPreferences {
+    #[serde(default = "default_enabled")]
+    pub show_usage_footer: bool,
+    #[serde(default = "default_enabled")]
+    pub show_context_meter: bool,
+    #[serde(default = "default_enabled")]
+    pub enter_to_send: bool,
+}
+
+impl Default for UiPreferences {
+    fn default() -> Self {
+        Self {
+            show_usage_footer: true,
+            show_context_meter: true,
+            enter_to_send: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppearanceConfig {
+    #[serde(default = "default_theme")]
+    pub theme: String,
+}
+
+fn default_theme() -> String {
+    "light".to_string()
+}
+
+impl Default for AppearanceConfig {
+    fn default() -> Self {
+        Self {
+            theme: default_theme(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservabilityConfig {
+    #[serde(default = "default_input_price")]
+    pub input_per_million: f64,
+    #[serde(default = "default_output_price")]
+    pub output_per_million: f64,
+    #[serde(default = "default_cache_read_price")]
+    pub cache_read_per_million: f64,
+    #[serde(default = "default_cache_write_price")]
+    pub cache_write_per_million: f64,
+    #[serde(default = "default_currency")]
+    pub currency: String,
+}
+
+fn default_input_price() -> f64 {
+    0.27
+}
+
+fn default_output_price() -> f64 {
+    1.1
+}
+
+fn default_cache_read_price() -> f64 {
+    0.07
+}
+
+fn default_cache_write_price() -> f64 {
+    0.27
+}
+
+fn default_currency() -> String {
+    "USD".to_string()
+}
+
+impl Default for ObservabilityConfig {
+    fn default() -> Self {
+        Self {
+            input_per_million: default_input_price(),
+            output_per_million: default_output_price(),
+            cache_read_per_million: default_cache_read_price(),
+            cache_write_per_million: default_cache_write_price(),
+            currency: default_currency(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppData {
     #[serde(default)]
@@ -257,4 +344,10 @@ pub struct AppData {
     pub context: ContextConfig,
     #[serde(default)]
     pub security: ToolSecurityConfig,
+    #[serde(default)]
+    pub ui: UiPreferences,
+    #[serde(default)]
+    pub appearance: AppearanceConfig,
+    #[serde(default)]
+    pub observability: ObservabilityConfig,
 }

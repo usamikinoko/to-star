@@ -10,6 +10,7 @@ import {
 import { isSettingPath } from "@/app/router/history/routeHistory";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { tabStore } from "@/modules/tabs/state/tabStore";
+import { toggleGlobalSearch } from "@/modules/global-search/state/globalSearchStore";
 import {
   DEFAULT_HOTKEY_BINDINGS,
   HOTKEY_DEFINITIONS,
@@ -80,16 +81,19 @@ export const HotkeysProvider = (props: ParentProps) => {
   };
 
   useHotkeys(() => {
-    const combo = bindings()[HOTKEY_IDS.openSettings];
+    const registrations: { combo: string; handler: () => void }[] = [];
+    const settingsCombo = bindings()[HOTKEY_IDS.openSettings];
+    const searchCombo = bindings()[HOTKEY_IDS.openSearch];
 
-    return combo
-      ? [
-          {
-            combo,
-            handler: toggleSettings,
-          },
-        ]
-      : [];
+    if (settingsCombo) {
+      registrations.push({ combo: settingsCombo, handler: toggleSettings });
+    }
+
+    if (searchCombo) {
+      registrations.push({ combo: searchCombo, handler: toggleGlobalSearch });
+    }
+
+    return registrations;
   });
 
   const findConflict = (combo: string, excludeId?: string) => {

@@ -3,7 +3,7 @@ use super::request;
 use super::sse::{dispatch, feed_lines, process_line};
 use crate::agent::memory::ChatMessage;
 use crate::agent::models::{AgentSegment, AgentStreamEvent, RequestLimits, ToolCall};
-use crate::agent::recorder::Recorder;
+use crate::agent::recorder::{Recorder, now_ms};
 use crate::agent::retry::{
     MAX_RETRIES, backoff_delay, is_retryable_message, short_error, wait_or_stop,
 };
@@ -319,6 +319,7 @@ pub async fn stream_chat(
 
     loop {
         let checkpoint = recorder.clone();
+        let started_at = now_ms();
         let attempt = attempt_stream(
             app,
             session_id,
@@ -333,6 +334,20 @@ pub async fn stream_chat(
             limits,
         )
         .await;
+        let status = if attempt.outcome.stopped {
+            "aborted"
+        } else if attempt.outcome.error.is_some() {
+            "error"
+        } else {
+            "done"
+        };
+        recorder.record_call(
+            "model",
+            &format!("{} / {}", provider.name, model.display_name),
+            status,
+            started_at,
+            now_ms().saturating_sub(started_at),
+        );
 
         if attempt.outcome.stopped {
             return attempt.outcome;

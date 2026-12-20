@@ -25,6 +25,15 @@ export type AgentStep = {
   delegationId?: string | null;
 };
 
+export type AgentCallTrace = {
+  id: string;
+  kind: string;
+  name: string;
+  status: string;
+  startedAt: number;
+  durationMs: number;
+};
+
 export type AgentContextInfo = {
   budgetTokens: number;
   estimatedTokens: number;
@@ -60,6 +69,7 @@ export type AgentMessage = {
   model?: string | null;
   stopped?: boolean;
   context?: AgentContextInfo | null;
+  trace?: AgentCallTrace[] | null;
 };
 
 export type AgentSessionSummary = {

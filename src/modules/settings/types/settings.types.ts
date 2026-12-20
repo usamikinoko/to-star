@@ -8,6 +8,8 @@ export type SettingsSectionId =
   | "multi-agent"
   | "context"
   | "security"
+  | "backup"
+  | "observability"
   | "extensions"
   | "about";
 

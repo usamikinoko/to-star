@@ -1,5 +1,7 @@
 import { createMemo, Show } from "solid-js";
 import { ActivityIcon, CoinsIcon, GaugeIcon, TimerIcon } from "@/shared/ui/icons/AgentIcons";
+import { observabilityConfig, uiPreferences } from "@/modules/preferences/state/preferencesStore";
+import { calculateCost, formatCost } from "@/modules/observability/utils/cost";
 import type { AgentSession } from "../types/agent.types";
 import { formatCompact, formatDuration, usageTotal } from "../utils/format";
 
@@ -12,6 +14,8 @@ export const AgentSessionUsage = (props: AgentSessionUsageProps) => {
     let turns = 0;
     let tokens = 0;
     let ms = 0;
+    let cost = 0;
+    const pricing = observabilityConfig();
 
     for (const message of props.session.messages) {
       if (message.role !== "assistant") {
@@ -21,9 +25,10 @@ export const AgentSessionUsage = (props: AgentSessionUsageProps) => {
       turns += 1;
       tokens += usageTotal(message.usage);
       ms += message.durationMs ?? 0;
+      cost += calculateCost(message.usage, pricing);
     }
 
-    return { turns, tokens, ms };
+    return { turns, tokens, ms, cost };
   });
 
   const context = createMemo(() => {
@@ -49,7 +54,7 @@ export const AgentSessionUsage = (props: AgentSessionUsageProps) => {
   };
 
   return (
-    <Show when={stats().turns > 0}>
+    <Show when={stats().turns > 0 && uiPreferences().showUsageFooter}>
       <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] tabular-nums text-muted-foreground">
         <span class="inline-flex items-center gap-1">
           <ActivityIcon class="h-3 w-3" />
@@ -61,11 +66,13 @@ export const AgentSessionUsage = (props: AgentSessionUsageProps) => {
           {formatCompact(stats().tokens)} tokens
         </span>
         <span class="text-muted-foreground/40">|</span>
-        <span class="inline-flex items-center gap-1">
-          <TimerIcon class="h-3 w-3" />
-          {formatDuration(stats().ms)}
+        <span
+          class="inline-flex items-center gap-1"
+          title="按可观测性与成本设置中的估算单价计算"
+        >
+          {formatCost(stats().cost, observabilityConfig().currency)}
         </span>
-        <Show when={context()}>
+        <Show when={uiPreferences().showContextMeter ? context() : null}>
           {(info) => (
             <>
               <span class="text-muted-foreground/40">|</span>
@@ -92,6 +99,11 @@ export const AgentSessionUsage = (props: AgentSessionUsageProps) => {
             </>
           )}
         </Show>
+        <span class="text-muted-foreground/40">|</span>
+        <span class="inline-flex items-center gap-1">
+          <TimerIcon class="h-3 w-3" />
+          {formatDuration(stats().ms)}
+        </span>
       </div>
     </Show>
   );

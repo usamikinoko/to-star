@@ -119,7 +119,7 @@ export const ModelSelectionModal = (props: ModelSelectionModalProps) => {
                     checked={selected().has(model.id)}
                     disabled={exists()}
                     onChange={(event) => toggleModel(model.id, event.currentTarget.checked)}
-                    class="h-4 w-4 shrink-0 accent-[#808080]"
+                    class="h-4 w-4 shrink-0 accent-ring"
                   />
                   <span class="min-w-0 flex-1 truncate">{model.id}</span>
                   <Show when={model.displayName !== model.id}>

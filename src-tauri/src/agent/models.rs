@@ -57,6 +57,17 @@ pub struct RequestLimits {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AgentCallTrace {
+    pub id: String,
+    pub kind: String,
+    pub name: String,
+    pub status: String,
+    pub started_at: u64,
+    pub duration_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AgentContextInfo {
     pub budget_tokens: u64,
     pub estimated_tokens: u64,
@@ -116,6 +127,8 @@ pub struct AgentMessage {
     pub stopped: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<AgentContextInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trace: Option<Vec<AgentCallTrace>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

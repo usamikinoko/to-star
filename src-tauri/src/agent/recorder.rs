@@ -1,9 +1,8 @@
 use crate::agent::models::{
-    AgentContextInfo, AgentMessage, AgentSegment, AgentStep, AgentStepAgent, AgentToolMeta,
-    AgentUsage,
+    AgentCallTrace, AgentContextInfo, AgentMessage, AgentSegment, AgentStep, AgentStepAgent,
+    AgentToolMeta, AgentUsage,
 };
 pub use crate::agent::util::{clip_detail, now_ms};
-
 #[derive(Clone)]
 pub struct Recorder {
     started_at: u64,
@@ -21,8 +20,8 @@ pub struct Recorder {
     agent: Option<AgentStepAgent>,
     progress: usize,
     context: Option<AgentContextInfo>,
+    calls: Vec<AgentCallTrace>,
 }
-
 impl Recorder {
     pub fn new(model: &str) -> Self {
         Self::with_context(model, "", None)
@@ -30,7 +29,6 @@ impl Recorder {
     pub fn for_agent(model: &str, id_prefix: &str, agent: AgentStepAgent) -> Self {
         Self::with_context(model, id_prefix, Some(agent))
     }
-
     fn with_context(model: &str, id_prefix: &str, agent: Option<AgentStepAgent>) -> Self {
         Self {
             started_at: now_ms(),
@@ -48,13 +46,29 @@ impl Recorder {
             agent,
             progress: 0,
             context: None,
+            calls: Vec::new(),
         }
     }
-
     pub fn set_context(&mut self, info: AgentContextInfo) {
         self.context = Some(info);
     }
-
+    pub fn record_call(
+        &mut self,
+        kind: &str,
+        name: &str,
+        status: &str,
+        started_at: u64,
+        duration_ms: u64,
+    ) {
+        self.calls.push(AgentCallTrace {
+            id: format!("{}{}-{}", self.id_prefix, kind, self.calls.len() + 1),
+            kind: kind.to_string(),
+            name: name.to_string(),
+            status: status.to_string(),
+            started_at,
+            duration_ms,
+        });
+    }
     pub fn is_sub_agent(&self) -> bool {
         self.agent.is_some()
     }
@@ -62,49 +76,39 @@ impl Recorder {
         if self.segments.is_empty() {
             self.segments.push(AgentSegment::default());
         }
-
         self.segments.last_mut().unwrap()
     }
-
     fn step_segment_mut(&mut self) -> &mut AgentSegment {
         if self.segments.is_empty() {
             self.segments.push(AgentSegment::default());
             return self.segments.last_mut().unwrap();
         }
-
         if !self.segments.last().unwrap().text.is_empty() {
             self.segments.push(AgentSegment::default());
         }
-
         self.segments.last_mut().unwrap()
     }
-
     pub fn segment_count(&self) -> usize {
         self.segments.len()
     }
-
     pub fn last_segment(&self) -> Option<AgentSegment> {
         self.segments.last().cloned()
     }
-
     pub fn step_ids(&self) -> Vec<String> {
         self.segments
             .iter()
             .flat_map(|segment| segment.steps.iter().map(|step| step.id.clone()))
             .collect()
     }
-
     pub fn step_count(&self) -> usize {
         self.segments
             .iter()
             .map(|segment| segment.steps.len())
             .sum()
     }
-
     pub fn progress(&self) -> usize {
         self.progress
     }
-
     fn flush_round_usage(&mut self) {
         self.usage.input = self.usage.input.saturating_add(self.round_usage.input);
         self.usage.output = self.usage.output.saturating_add(self.round_usage.output);
@@ -122,21 +126,17 @@ impl Recorder {
             .saturating_add(self.round_usage.reasoning);
         self.round_usage = AgentUsage::default();
     }
-
     pub fn reset_round(&mut self) {
         self.flush_round_usage();
         self.round_text.clear();
     }
-
     pub fn tail_round_text(&self) -> String {
         self.round_text.clone()
     }
-
     fn open_think(&mut self) {
         if self.think_open {
             return;
         }
-
         self.think_seq += 1;
         let started_at = now_ms();
         self.think_open = true;
@@ -155,12 +155,10 @@ impl Recorder {
         };
         self.step_segment_mut().steps.push(step);
     }
-
     fn close_think(&mut self, status: &str) -> Option<AgentStep> {
         if !self.think_open {
             return None;
         }
-
         self.think_open = false;
         let duration = now_ms().saturating_sub(self.think_started_at);
         self.thinking_ms += duration;
@@ -177,7 +175,6 @@ impl Recorder {
             });
         closed
     }
-
     pub fn current_think_step(&self) -> Option<AgentStep> {
         self.segments
             .last()
@@ -190,7 +187,6 @@ impl Recorder {
             })
             .cloned()
     }
-
     pub fn thinking(&mut self, delta: &str) {
         if delta.is_empty() {
             return;
@@ -394,6 +390,11 @@ impl Recorder {
             model: Some(self.model),
             stopped,
             context: self.context,
+            trace: if self.calls.is_empty() {
+                None
+            } else {
+                Some(self.calls)
+            },
         }
     }
 }

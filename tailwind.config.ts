@@ -1,59 +1,46 @@
 import type { Config } from "tailwindcss";
 
-const lightPalette = {
-  background: "#f0f0f0",
-  foreground: "#1f1f1f",
-  card: {
-    DEFAULT: "#fefefe",
-    foreground: "#1f1f1f",
-  },
-  popover: {
-    DEFAULT: "#fefefe",
-    foreground: "#1f1f1f",
-  },
-  primary: {
-    DEFAULT: "#808080",
-    foreground: "#ffffff",
-  },
-  secondary: {
-    DEFAULT: "#ebebeb",
-    foreground: "#1f1f1f",
-  },
-  muted: {
-    DEFAULT: "#f5f5f5",
-    foreground: "#737373",
-  },
-  accent: {
-    DEFAULT: "#ededed",
-    foreground: "#1f1f1f",
-  },
-  destructive: {
-    DEFAULT: "#dc4c4c",
-    foreground: "#ffffff",
-  },
-  border: "#e3e3e3",
-  input: "#dddddd",
-  ring: "#808080",
-} as const;
+const token = (name: string) => `rgb(var(--color-${name}) / <alpha-value>)`;
 
 const config: Config = {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        light: lightPalette,
-        background: lightPalette.background,
-        foreground: lightPalette.foreground,
-        card: lightPalette.card,
-        popover: lightPalette.popover,
-        primary: lightPalette.primary,
-        secondary: lightPalette.secondary,
-        muted: lightPalette.muted,
-        accent: lightPalette.accent,
-        destructive: lightPalette.destructive,
-        border: lightPalette.border,
-        input: lightPalette.input,
-        ring: lightPalette.ring,
+        background: token("background"),
+        foreground: token("foreground"),
+        card: {
+          DEFAULT: token("card"),
+          foreground: token("card-foreground"),
+        },
+        popover: {
+          DEFAULT: token("popover"),
+          foreground: token("popover-foreground"),
+        },
+        primary: {
+          DEFAULT: token("primary"),
+          foreground: token("primary-foreground"),
+        },
+        secondary: {
+          DEFAULT: token("secondary"),
+          foreground: token("secondary-foreground"),
+        },
+        muted: {
+          DEFAULT: token("muted"),
+          foreground: token("muted-foreground"),
+        },
+        accent: {
+          DEFAULT: token("accent"),
+          foreground: token("accent-foreground"),
+        },
+        destructive: {
+          DEFAULT: token("destructive"),
+          foreground: token("destructive-foreground"),
+        },
+        border: token("border"),
+        input: token("input"),
+        ring: token("ring"),
       },
       fontFamily: {
         sans: ["Inter", "PingFang SC", "Microsoft YaHei", "sans-serif"],

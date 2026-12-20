@@ -195,6 +195,33 @@ pub fn rename_session(
     Ok(summary_of(&session))
 }
 
+pub fn replace_all_sessions(app: &AppHandle, sessions: &[AgentSession]) -> Result<(), String> {
+    let root = sessions_root(app)?;
+
+    for entry in fs::read_dir(&root)
+        .map_err(|error| format!("读取会话目录失败：{error}"))?
+        .flatten()
+    {
+        let path = entry.path();
+
+        if path.is_dir() {
+            fs::remove_dir_all(&path).map_err(|error| format!("清理会话目录失败：{error}"))?;
+        }
+    }
+
+    for session in sessions {
+        let id = valid_id(&session.id)?.to_string();
+        let directory = root.join(&id);
+        fs::create_dir_all(&directory).map_err(|error| format!("创建会话目录失败：{error}"))?;
+        let mut restored = session.clone();
+        restored.id = id;
+        restored.workspace = directory.to_string_lossy().into_owned();
+        write_session_file(&session_file(&directory), &restored)?;
+    }
+
+    Ok(())
+}
+
 pub fn set_session_archived(
     app: &AppHandle,
     id: &str,

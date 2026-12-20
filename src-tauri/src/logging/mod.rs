@@ -1,3 +1,5 @@
+pub mod export;
+pub use export::redact_sensitive;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
@@ -114,6 +116,12 @@ fn app_root(app: &AppHandle) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
+pub(super) fn logs_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let directory = app_root(app).join("logs");
+    fs::create_dir_all(&directory).map_err(|error| format!("无法创建日志目录：{error}"))?;
+    Ok(directory)
+}
+
 fn log_file(app: &AppHandle, clock: &LocalClock) -> Result<PathBuf, String> {
     let stamp = format!(
         "{:02}{:02}{:02}",
@@ -121,15 +129,14 @@ fn log_file(app: &AppHandle, clock: &LocalClock) -> Result<PathBuf, String> {
         clock.month,
         clock.day
     );
-    let directory = app_root(app).join("logs");
-    fs::create_dir_all(&directory).map_err(|error| format!("无法创建日志目录：{error}"))?;
-    Ok(directory.join(format!("{stamp}.log")))
+    Ok(logs_dir(app)?.join(format!("{stamp}.log")))
 }
 
 pub fn write_log(app: &AppHandle, level: &str, scope: &str, message: &str) -> Result<(), String> {
     let clock = current_time();
     let path = log_file(app, &clock)?;
     let normalized = message.replace(['\r', '\n'], " ");
+    let redacted = redact_sensitive(&normalized, &[]);
     let line = format!(
         "{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03} {:<5} [{}] {}\n",
         clock.year,
@@ -141,7 +148,7 @@ pub fn write_log(app: &AppHandle, level: &str, scope: &str, message: &str) -> Re
         clock.millisecond,
         level.to_uppercase(),
         scope,
-        normalized
+        redacted
     );
     let mut file = OpenOptions::new()
         .create(true)

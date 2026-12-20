@@ -193,3 +193,15 @@
   "22:25":
     type: feat
     description: 新增提示缓存上下文可视化与并行编排
+  "22:42":
+    type: feat
+    description: 新增本地数据备份恢复与迁移校验
+  "22:43":
+    type: feat
+    description: 新增会话成本估算调用追踪与日志脱敏导出
+  "22:44":
+    type: feat
+    description: 新增信息看板关于页与主题偏好设置
+  "22:45":
+    type: feat
+    description: 新增全局搜索面板与快捷键入口

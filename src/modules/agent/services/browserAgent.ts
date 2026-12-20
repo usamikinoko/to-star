@@ -140,6 +140,16 @@ const sendBrowserMessage = async (
       model: model.id,
       stopped: result.stopped,
       context: context.info,
+      trace: [
+        {
+          id: "model-1",
+          kind: "model",
+          name: `${provider.name} / ${model.displayName || model.id}`,
+          status: result.stopped ? "aborted" : result.error ? "error" : "done",
+          startedAt,
+          durationMs: finishedAt - startedAt,
+        },
+      ],
     };
 
     const latest = readBrowserSession(request.sessionId);

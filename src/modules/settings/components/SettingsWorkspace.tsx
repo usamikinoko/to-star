@@ -1,13 +1,18 @@
 import { createEffect, createSignal, Match, on, Switch } from "solid-js";
+import { BackupSettings } from "@/modules/backup/components/BackupSettings";
 import { ContextSettings } from "@/modules/context/components/ContextSettings";
 import { ExtensionsSettings } from "@/modules/extensions/components/ExtensionsSettings";
 import { MultiAgentSettings } from "@/modules/multi-agent/components/MultiAgentSettings";
+import { ObservabilitySettings } from "@/modules/observability/components/ObservabilitySettings";
+import { AppearanceSettings } from "@/modules/preferences/components/AppearanceSettings";
+import { PreferencesSettings } from "@/modules/preferences/components/PreferencesSettings";
 import { ProvidersSettings } from "@/modules/providers/components/ProvidersSettings";
 import { SecuritySettings } from "@/modules/security/components/SecuritySettings";
 import { useTabViewport } from "@/modules/tabs/hooks/useTabViewport";
 import { tabStore } from "@/modules/tabs/state/tabStore";
 import { ShortcutsSettings } from "../sections/shortcuts/ShortcutsSettings";
 import { SETTINGS_NAVIGATION_ITEMS } from "../config/settingsNavigation";
+import { settingsSectionRequest, consumeSettingsSectionRequest } from "../state/settingsRequest";
 import type { SettingsSectionId } from "../types/settings.types";
 import { SettingsSidebar } from "./SettingsSidebar";
 
@@ -28,6 +33,20 @@ export const SettingsWorkspace = () => {
       () => setActiveSection(validSection(tabStore.settingsSectionOf())),
     ),
   );
+
+  createEffect(() => {
+    const request = settingsSectionRequest();
+
+    if (!request) {
+      return;
+    }
+
+    const section = validSection(request.section);
+    setActiveSection(section);
+    tabStore.setSettingsSection(section);
+    consumeSettingsSectionRequest();
+    queueMicrotask(() => viewport.reset());
+  });
 
   const selectSection = (section: SettingsSectionId) => {
     if (section === activeSection()) {
@@ -52,6 +71,12 @@ export const SettingsWorkspace = () => {
         />
         <section class="min-w-0 flex-1">
           <Switch>
+            <Match when={activeSection() === "preferences"}>
+              <PreferencesSettings />
+            </Match>
+            <Match when={activeSection() === "appearance"}>
+              <AppearanceSettings />
+            </Match>
             <Match when={activeSection() === "shortcuts"}>
               <ShortcutsSettings />
             </Match>
@@ -67,20 +92,14 @@ export const SettingsWorkspace = () => {
             <Match when={activeSection() === "security"}>
               <SecuritySettings />
             </Match>
+            <Match when={activeSection() === "backup"}>
+              <BackupSettings />
+            </Match>
+            <Match when={activeSection() === "observability"}>
+              <ObservabilitySettings />
+            </Match>
             <Match when={activeSection() === "extensions"}>
               <ExtensionsSettings />
-            </Match>
-            <Match
-              when={
-                activeSection() !== "shortcuts" &&
-                activeSection() !== "providers" &&
-                activeSection() !== "multi-agent" &&
-                activeSection() !== "context" &&
-                activeSection() !== "security" &&
-                activeSection() !== "extensions"
-              }
-            >
-              <div class="h-full w-full" />
             </Match>
           </Switch>
         </section>

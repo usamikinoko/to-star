@@ -1,5 +1,6 @@
 import { createMemo, createSignal, onMount, Show } from "solid-js";
 import { extensionStore } from "@/modules/extensions/state/extensionStore";
+import { uiPreferences } from "@/modules/preferences/state/preferencesStore";
 import type { ModelConfig, ProviderConfig } from "@/modules/providers/types/provider.types";
 import { PROMPT_PLACEHOLDER } from "../config/prompt.config";
 import { usePromptConfig } from "../hooks/usePromptConfig";
@@ -147,9 +148,15 @@ export const PromptComposer = (props: PromptComposerProps) => {
       }
     }
 
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      void submit();
+    if (event.key === "Enter") {
+      const submitCombo = uiPreferences().enterToSend
+        ? !event.shiftKey
+        : event.ctrlKey || event.metaKey;
+
+      if (submitCombo) {
+        event.preventDefault();
+        void submit();
+      }
     }
   };
 

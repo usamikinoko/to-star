@@ -20,7 +20,7 @@ type ProviderModelRowProps = {
 };
 
 export const ProviderModelRow = (props: ProviderModelRowProps) => (
-  <div class="rounded-[4px] border border-border bg-[#fafafa] p-3">
+  <div class="rounded-[4px] border border-border bg-muted/40 p-3">
     <div class="grid grid-cols-2 gap-3">
       <ProviderFormField label="模型 ID" error={props.errors?.id}>
         <input
@@ -99,7 +99,7 @@ export const ProviderModelRow = (props: ProviderModelRowProps) => (
         <Show when={props.testState?.status === "success" || props.testState?.status === "error"}>
           <span
             class={cn(
-              props.testState?.status === "success" ? "text-[#2f7d4f]" : "text-destructive",
+              props.testState?.status === "success" ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
             )}
           >
             {props.testState?.message}

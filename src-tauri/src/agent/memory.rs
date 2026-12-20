@@ -279,6 +279,7 @@ mod tests {
             model: None,
             stopped: false,
             context: None,
+            trace: None,
         }
     }
 

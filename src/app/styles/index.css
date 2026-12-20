@@ -3,6 +3,50 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --color-background: 240 240 240;
+    --color-foreground: 31 31 31;
+    --color-card: 254 254 254;
+    --color-card-foreground: 31 31 31;
+    --color-popover: 254 254 254;
+    --color-popover-foreground: 31 31 31;
+    --color-primary: 128 128 128;
+    --color-primary-foreground: 255 255 255;
+    --color-secondary: 235 235 235;
+    --color-secondary-foreground: 31 31 31;
+    --color-muted: 245 245 245;
+    --color-muted-foreground: 115 115 115;
+    --color-accent: 237 237 237;
+    --color-accent-foreground: 31 31 31;
+    --color-destructive: 220 76 76;
+    --color-destructive-foreground: 255 255 255;
+    --color-border: 227 227 227;
+    --color-input: 221 221 221;
+    --color-ring: 128 128 128;
+  }
+
+  html.dark {
+    --color-background: 23 23 23;
+    --color-foreground: 237 237 237;
+    --color-card: 32 32 32;
+    --color-card-foreground: 237 237 237;
+    --color-popover: 36 36 36;
+    --color-popover-foreground: 237 237 237;
+    --color-primary: 168 168 168;
+    --color-primary-foreground: 26 26 26;
+    --color-secondary: 44 44 44;
+    --color-secondary-foreground: 237 237 237;
+    --color-muted: 42 42 42;
+    --color-muted-foreground: 154 154 154;
+    --color-accent: 46 46 46;
+    --color-accent-foreground: 245 245 245;
+    --color-destructive: 224 91 91;
+    --color-destructive-foreground: 255 255 255;
+    --color-border: 52 52 52;
+    --color-input: 61 61 61;
+    --color-ring: 168 168 168;
+  }
+
   html,
   body,
   #root {
@@ -13,8 +57,8 @@
   }
 
   body {
-    background-color: #f0f0f0;
-    color: #1f1f1f;
+    background-color: rgb(var(--color-background));
+    color: rgb(var(--color-foreground));
     font-family: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
     font-size: 14px;
     line-height: 1.5;
@@ -27,7 +71,7 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #c7c7c7 transparent;
+    scrollbar-color: rgb(var(--color-border)) transparent;
   }
 
   *::-webkit-scrollbar {
@@ -41,11 +85,11 @@
 
   *::-webkit-scrollbar-thumb {
     border-radius: 9999px;
-    background-color: #c7c7c7;
+    background-color: rgb(var(--color-border));
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: #a8a8a8;
+    background-color: rgb(var(--color-muted-foreground));
   }
 
   .scrollbar-hidden {
@@ -119,7 +163,7 @@
   margin: 1.1em 0 0.45em;
   font-weight: 600;
   line-height: 1.4;
-  color: #1f1f1f;
+  color: rgb(var(--color-foreground));
 }
 
 .ts-md h1 {
@@ -159,11 +203,11 @@
 }
 
 .ts-md li::marker {
-  color: #737373;
+  color: rgb(var(--color-muted-foreground));
 }
 
 .ts-md a {
-  color: #808080;
+  color: rgb(var(--color-ring));
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -177,26 +221,26 @@
 }
 
 .ts-md del {
-  color: #737373;
+  color: rgb(var(--color-muted-foreground));
 }
 
 .ts-md hr {
   margin: 1em 0;
   border: 0;
-  border-top: 1px solid #e3e3e3;
+  border-top: 1px solid rgb(var(--color-border));
 }
 
 .ts-md blockquote {
   margin: 0 0 0.7em;
   padding: 0 0 0 0.8em;
-  border-left: 2px solid #e3e3e3;
-  color: #737373;
+  border-left: 2px solid rgb(var(--color-border));
+  color: rgb(var(--color-muted-foreground));
 }
 
 .ts-md code {
   padding: 0.1em 0.32em;
   border-radius: 3px;
-  background-color: #f5f5f5;
+  background-color: rgb(var(--color-muted));
   font-family: "Cascadia Mono", "JetBrains Mono", "SF Mono", Consolas, monospace;
   font-size: 12px;
 }
@@ -205,9 +249,9 @@
   margin: 0 0 0.7em;
   padding: 8px 10px;
   overflow-x: auto;
-  border: 1px solid #e3e3e3;
+  border: 1px solid rgb(var(--color-border));
   border-radius: 4px;
-  background-color: #f7f7f7;
+  background-color: rgb(var(--color-background));
   line-height: 1.55;
 }
 
@@ -232,12 +276,12 @@
 .ts-md td {
   min-width: 64px;
   padding: 4px 9px;
-  border: 1px solid #e3e3e3;
+  border: 1px solid rgb(var(--color-border));
   vertical-align: middle;
 }
 
 .ts-md th {
-  background-color: #f5f5f5;
+  background-color: rgb(var(--color-muted));
   font-weight: 600;
   white-space: nowrap;
 }

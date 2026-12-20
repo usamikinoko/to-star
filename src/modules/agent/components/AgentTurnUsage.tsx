@@ -1,4 +1,6 @@
 import { createSignal, Show } from "solid-js";
+import { observabilityConfig } from "@/modules/preferences/state/preferencesStore";
+import { calculateCost, formatCost } from "@/modules/observability/utils/cost";
 import { FloatingCard, type FloatingAnchor } from "@/shared/ui/floating-card";
 import { RefreshCwIcon } from "@/shared/ui/icons/ActionIcons";
 import { GaugeIcon } from "@/shared/ui/icons/AgentIcons";
@@ -18,6 +20,8 @@ const cacheRatio = (input: number, cached: number) => {
 
 export const AgentTurnUsage = (props: AgentTurnUsageProps) => {
   const [anchor, setAnchor] = createSignal<FloatingAnchor | null>(null);
+  const traceCount = () => props.message.trace?.length ?? 0;
+  const cost = () => calculateCost(props.message.usage, observabilityConfig());
 
   const toggleUsage = (event: MouseEvent) => {
     const el = event.currentTarget as HTMLElement;
@@ -120,6 +124,18 @@ export const AgentTurnUsage = (props: AgentTurnUsageProps) => {
               <dt>输出</dt>
               <dd class="tabular-nums text-foreground/85">
                 {props.message.usage!.output.toLocaleString("en-US")}
+              </dd>
+            </div>
+            <Show when={traceCount() > 0}>
+              <div class="flex items-center justify-between gap-6">
+                <dt>模型调用</dt>
+                <dd class="tabular-nums text-foreground/85">{traceCount()} 次</dd>
+              </div>
+            </Show>
+            <div class="flex items-center justify-between gap-6">
+              <dt>估算成本</dt>
+              <dd class="tabular-nums text-foreground/85">
+                {formatCost(cost(), observabilityConfig().currency)}
               </dd>
             </div>
             <div class="mt-0.5 flex items-center justify-between gap-6 border-t border-border pt-1.5 text-foreground">
